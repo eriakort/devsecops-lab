@@ -1,6 +1,7 @@
 """ShopFast - a tiny online shop API (fixed version, see solutions/05)."""
 import hmac
 import ipaddress
+import os
 import re
 import sqlite3
 import subprocess
@@ -77,4 +78,7 @@ def admin():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    # Bind address comes from the environment: 127.0.0.1 by default (safe), and the
+    # Dockerfile sets HOST=0.0.0.0 because inside a container the app must listen
+    # on all interfaces to be reachable. (Semgrep flags a hard-coded 0.0.0.0.)
+    app.run(host=os.environ.get("HOST", "127.0.0.1"), port=5000)

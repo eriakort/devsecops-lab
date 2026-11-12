@@ -27,6 +27,10 @@ gitleaks flags `API_TOKEN` (high-entropy string) but may **miss** `DB_PASSWORD =
 
 Applying the solution: `cp solutions/files/app/config.py app/` and update `/admin` as in `files/app/app.py`.
 
+## Ticket 05/06: the `0.0.0.0` semgrep finding
+
+Semgrep flags `app.run(host="0.0.0.0")` as "could expose the server publicly". On a laptop that's a fair warning. Inside a container, though, the app *must* listen on all interfaces or nothing can reach it. The solution reads the bind address from a `HOST` environment variable (default `127.0.0.1`), and the Dockerfile sets `HOST=0.0.0.0`. Lesson: scanner findings need **context**. Sometimes the right fix is to restructure the code, and sometimes it is a documented suppression (`# nosemgrep: <rule-id>` plus a comment explaining why).
+
 ## Ticket 02: model report outline
 
 - **Summary:** An AWS access key was committed to `feature/s3-export` by Sam Dev and "removed" in a follow-up commit. The key remains in git history and must be treated as compromised.
