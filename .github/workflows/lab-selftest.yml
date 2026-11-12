@@ -1,0 +1,70 @@
+# Maintainer self-test: checks the lab itself works end to end (baseline is vulnerable,
+# solutions pass every check). Run manually: Actions tab -> lab-selftest -> Run workflow.
+# Results are posted as a new issue. Takes ~15-25 Actions minutes.
+name: lab-selftest
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Run self test
+        run: |
+          set +e
+          exec > >(tee -a "$RUNNER_TEMP/log.txt") 2>&1
+          git config --global user.name ci; git config --global user.email ci@example.com
+          echo "### post-create"; bash .devcontainer/post-create.sh; echo "rc=$?"
+          export PATH="$HOME/.local/bin:$PATH"
+          echo "### BASELINE lab-up"; ./scripts/lab-up.sh; echo "rc=$?"
+          kubectl get pods -A
+          echo "### BASELINE incident 08"; ./incidents/08-stolen-token.sh; echo "rc=$?"
+          for t in 01 03 04 05 07 08 09; do echo "### BASELINE check $t"; ./scripts/check.sh $t; echo "rc=$?"; done
+          echo "### incident 02"; ./incidents/02-leaked-key.sh; echo "rc=$?"
+          gitleaks git . --no-banner --log-opts="--all" ; echo "gitleaks-history rc=$?"
+          echo "### APPLY SOLUTIONS"
+          cp -r solutions/files/. .
+          kubectl create -f https://github.com/kyverno/kyverno/releases/download/v1.19.2/install.yaml >/dev/null; echo "kyverno install rc=$?"
+          kubectl -n kyverno rollout status deploy/kyverno-admission-controller --timeout=300s
+          kubectl delete clusterrolebinding shopfast-admin
+          kubectl -n shopfast delete deploy shopfast payments
+          ./scripts/lab-up.sh; echo "solved lab-up rc=$?"
+          kubectl get pods -A
+          kubectl get clusterpolicy
+          key=$(cat .lab/leaked-key-id); c=$(git log --all --reverse --format=%h -S "$key" | head -1)
+          printf "Key $key in commit $c. Revoked and rotated. Reviewed CloudTrail logs.\n" > reports/02-leaked-key.md
+          for t in 01 02 03 04 05 06 07 08 09 10; do echo "### SOLVED check $t"; ./scripts/check.sh $t; echo "rc=$?"; done
+          echo "### SOLVED incident 08"; ./incidents/08-stolen-token.sh; echo "rc=$?"
+          echo "### incident 11"; ./incidents/11-cryptominer.sh; echo "rc=$?"
+          kubectl -n monitoring rollout status deploy/node-metrics-agent --timeout=120s; sleep 20
+          mkdir -p reports/11-evidence
+          kubectl -n monitoring get deploy node-metrics-agent -o yaml > reports/11-evidence/deployment.yaml
+          kubectl -n monitoring logs deploy/node-metrics-agent > reports/11-evidence/logs.txt; head -3 reports/11-evidence/logs.txt
+          kubectl -n monitoring delete deploy node-metrics-agent
+          printf "# Incident\n## Timeline\n## Root cause\n## Prevention\n" > reports/11-cryptominer.md
+          echo "### SOLVED check 11"; ./scripts/check.sh 11; echo "rc=$?"
+          echo "### semgrep on solved app"; semgrep scan --config p/python --config p/flask --error app/ ; echo "semgrep rc=$?"
+          echo "### trivy config on solved k8s"; trivy config --severity HIGH,CRITICAL --exit-code 1 k8s/; echo "trivy-config rc=$?"
+          exit 0
+      - name: Report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed -e 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/log.txt" | grep -Ev '^\s*$' > clean.txt
+          { echo '```'; grep -E '^###|PASS|FAIL|WARN|rc=|SUCCESS|blocked|Attack|error|Error|denied|xmr' clean.txt | head -c 60000; echo '```'; } > body.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "selftest $(date -u +%H:%M:%S)" --body-file body.md
+          tail -c 60000 clean.txt > full.md
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --limit 1 --json number -q '.[0].number')
+          { echo '```'; cat full.md; echo '```'; } > full2.md
+          gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body-file full2.md
