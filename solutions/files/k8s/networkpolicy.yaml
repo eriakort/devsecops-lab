@@ -1,0 +1,44 @@
+# Network segmentation for the shopfast namespace (solution 09)
+# 1) Deny all incoming traffic to every pod in the namespace by default
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: shopfast
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# 2) ShopFast is the public-facing app: allow anyone to reach it on its port
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-shopfast-ingress
+  namespace: shopfast
+spec:
+  podSelector:
+    matchLabels:
+      app: shopfast
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - port: 5000
+---
+# 3) Payments only accepts traffic from the checkout service
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-payments-from-checkout
+  namespace: shopfast
+spec:
+  podSelector:
+    matchLabels:
+      app: payments
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: checkout
+      ports:
+        - port: 8080

@@ -1,0 +1,61 @@
+# DevSecOps Lab: ShopFast
+
+A practice environment that runs in your browser. You join the fictional company **ShopFast** as its first DevSecOps engineer. The app, its container image, its Kubernetes deployment and its pipeline were all built in a hurry, and they are full of real-world security mistakes. You work through **tickets** to find and fix them, and handle **simulated incidents** along the way.
+
+> ⚠️ The app in `app/` is **intentionally vulnerable**. Run it only inside this lab. Every "secret" in this repo is fake.
+
+## What you'll practise
+
+| Area | Tools | Tickets |
+|---|---|---|
+| Secret detection & incident response | gitleaks, git | 01, 02 |
+| Dependency & image scanning | Trivy | 03, 04 |
+| Container hardening | Docker | 04 |
+| Code scanning (SAST) | Semgrep | 05 |
+| Pipeline security, supply chain | GitHub Actions | 06 |
+| Kubernetes workload hardening | kubectl, Pod Security | 07 |
+| RBAC / least privilege | kubectl auth can-i | 08 |
+| Network segmentation | NetworkPolicy | 09 |
+| Policy as code | Kyverno | 10 |
+| Runtime incident handling | kubectl | 11 |
+| Portfolio write-up | - | 12 |
+
+## Getting started (browser only)
+
+1. On this repo's GitHub page, click **Code → Codespaces → Create codespace on main**.
+   - Pick a machine with **at least 2 cores / 8 GB RAM**.
+   - Codespaces has a free monthly allowance for personal accounts. Check your remaining hours under GitHub **Settings → Billing**. **Stop the codespace when you're done** (it also stops on its own after a period of inactivity).
+2. Wait for setup to finish. The first time takes a few minutes while it installs tools.
+3. In the terminal, run:
+   ```bash
+   ./scripts/lab-up.sh
+   ```
+4. Open `tickets/00-orientation.md` and begin.
+
+## How a ticket works
+
+Each ticket has: **the situation** (written like a real work request) → **your objectives** → **hints** (hidden; open them only when you're stuck) → **how to check your work**:
+
+```bash
+./scripts/check.sh 03      # checks ticket 03
+```
+
+Fully worked answers are in `solutions/`. Try hard first: struggling is where the learning happens. Write your notes and reports in `reports/`.
+
+## Useful commands
+
+```bash
+./scripts/lab-up.sh        # (re)build the image and (re)deploy everything
+./scripts/lab-reset.sh     # delete the cluster completely (your files are kept)
+kubectl get pods -A        # what is running?
+```
+
+## Suggested pace
+
+Roughly one ticket per study session (1–2 hours). Commit your work after each ticket. Your commit history and `reports/` folder become your portfolio (ticket 12).
+
+## Going further after this lab
+
+- **Kubernetes Goat** (an open-source vulnerable cluster with more attack scenarios) runs on a kind cluster like this one.
+- **Falco** for runtime threat detection.
+- **CKS certification** (Certified Kubernetes Security Specialist). Tickets 07–10 cover a good part of its syllabus.

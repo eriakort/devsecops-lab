@@ -1,0 +1,165 @@
+# ShopFast deployment - HARDENED (solutions 07, 08, 09)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shopfast
+  labels:
+    # Built-in Pod Security Admission: reject pods that break the "restricted" profile
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: shopfast
+  namespace: shopfast
+automountServiceAccountToken: false
+# (cluster-admin ClusterRoleBinding deleted: the app never calls the Kubernetes API,
+#  so it needs NO RBAC permissions at all.)
+---
+# In real life this Secret would come from a secret manager (e.g. External Secrets,
+# Sealed Secrets, Vault) and would NEVER be committed. It is inline here only so the
+# lab is self-contained. Create it yourself instead with:
+#   kubectl -n shopfast create secret generic shopfast-app \
+#     --from-literal=DB_PASSWORD='...' --from-literal=API_TOKEN='...'
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shopfast-app
+  namespace: shopfast
+type: Opaque
+stringData:
+  DB_PASSWORD: "change-me-lab-only"
+  API_TOKEN: "change-me-lab-only"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shopfast
+  namespace: shopfast
+  labels:
+    app: shopfast
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shopfast
+  template:
+    metadata:
+      labels:
+        app: shopfast
+    spec:
+      serviceAccountName: shopfast
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: shopfast
+          image: shopfast:1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - secretRef:
+                name: shopfast-app
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shopfast
+  namespace: shopfast
+spec:
+  selector:
+    app: shopfast
+  ports:
+    - port: 80
+      targetPort: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: shopfast
+  labels:
+    app: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payments
+  template:
+    metadata:
+      labels:
+        app: payments
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: payments
+          # unprivileged nginx variant listens on 8080 and runs as non-root
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+  namespace: shopfast
+spec:
+  selector:
+    app: payments
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: payments-gateway
+  namespace: shopfast
+type: Opaque
+stringData:
+  merchant-key: "lab-fake-merchant-key-do-not-use"

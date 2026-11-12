@@ -1,0 +1,120 @@
+# ShopFast deployment - INTENTIONALLY INSECURE (tickets 07, 08, 09 fix it)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shopfast
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: shopfast
+  namespace: shopfast
+---
+# "The app kept getting permission errors, so I gave it admin." - a developer
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: shopfast-admin
+subjects:
+  - kind: ServiceAccount
+    name: shopfast
+    namespace: shopfast
+roleRef:
+  kind: ClusterRole
+  name: cluster-admin
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shopfast
+  namespace: shopfast
+  labels:
+    app: shopfast
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shopfast
+  template:
+    metadata:
+      labels:
+        app: shopfast
+    spec:
+      serviceAccountName: shopfast
+      containers:
+        - name: shopfast
+          image: shopfast:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5000
+          env:
+            - name: DB_PASSWORD
+              value: "Wint3r-Is-C0ming-2024!"
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: host-root
+              mountPath: /host
+      volumes:
+        - name: host-root
+          hostPath:
+            path: /
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shopfast
+  namespace: shopfast
+spec:
+  selector:
+    app: shopfast
+  ports:
+    - port: 80
+      targetPort: 5000
+---
+# A second app in the same namespace that ShopFast has no business talking to
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: shopfast
+  labels:
+    app: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payments
+  template:
+    metadata:
+      labels:
+        app: payments
+    spec:
+      containers:
+        - name: payments
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+  namespace: shopfast
+spec:
+  selector:
+    app: payments
+  ports:
+    - port: 80
+      targetPort: 80
+---
+# Secret belonging to the payments team
+apiVersion: v1
+kind: Secret
+metadata:
+  name: payments-gateway
+  namespace: shopfast
+type: Opaque
+stringData:
+  merchant-key: "lab-fake-merchant-key-do-not-use"
