@@ -1,4 +1,4 @@
-// Lab dashboard server — phase 2: tickets + running checks.
+// Lab dashboard server — tickets, checks, incidents and lab controls.
 //
 //   node dashboard/server.js          (or ./scripts/dashboard.sh start)
 //
@@ -9,9 +9,10 @@
 // - only the files in public-files.js are served, read into memory at start-up
 // - tickets are looked up by mission id from missions.js, never by a path from the request
 // - every request must carry an expected Host header (stops DNS-rebinding attacks)
-// - the one request that runs something (POST .../check) also needs: an allowed Origin, the
-//   per-start session token in X-Lab-Token (stops cross-site requests), a JSON content type
-//   and a tiny body. What it runs is decided by runner.js alone.
+// - requests that run something (the POST routes in postRoute) also need: an allowed Origin,
+//   the per-start session token in X-Lab-Token (stops cross-site requests), a JSON content
+//   type and a tiny body; deleting the cluster also needs {"confirm":"reset"} typed by the
+//   user. What actually runs is decided by runner.js alone.
 // - strict Content-Security-Policy: no inline script, nothing loaded from other sites
 'use strict';
 
@@ -25,14 +26,14 @@ const { Runner } = require('./runner.js');
 const { Progress } = require('./progress.js');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
-const VERSION = 2;
+const VERSION = 3;
 const MAX_BODY = 1024;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' };
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
 // No frame-ancestors / X-Frame-Options: the editor's preview panel shows the page in a frame.
-// The only action (a check) is read-only towards your work, so framing is acceptable for now.
-// Phase 3 actions that change things (reset the lab) must ask for confirmation in a dialog.
+// That makes clickjacking possible in principle, so the one destructive action (deleting the
+// cluster) needs the word "reset" typed in, which a hidden click cannot do.
 const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff',
@@ -151,19 +152,40 @@ function createServer({ root = DEFAULT_ROOT, watch = false, env = process.env, p
     return send(req, res, 200, f.type, f.body, { ETag: f.etag });
   }
 
-  async function runCheck(req, res, id) {
-    // 1. Origin: browsers always send it on a cross-site or same-site POST from fetch().
+  // Every request that runs something goes through here. `decide(body)` returns either
+  // { action, mission } to start, or { status, error } to refuse.
+  async function protectedPost(req, res, decide) {
+    // 1. Origin: browsers always send it on a POST from fetch().
     if (!originAllowed(req.headers.origin, trusted)) return json(req, res, 403, { error: 'origin not allowed' });
     // 2. Session token: only a page served by this server can read it (no CORS headers).
     if (!sameToken(req.headers['x-lab-token'], token)) return json(req, res, 403, { error: 'bad or missing session token; reload the page' });
     // 3. JSON only: plain HTML forms cannot send this content type.
     if (!/^application\/json(\s*;|$)/i.test(String(req.headers['content-type'] || ''))) return json(req, res, 415, { error: 'send application/json' });
-    try { await readSmallBody(req, MAX_BODY); } catch (e) { return json(req, res, e.status || 400, { error: e.message }); }
+    let body;
+    try {
+      const raw = await readSmallBody(req, MAX_BODY);
+      body = raw.trim() ? JSON.parse(raw) : {};
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw Object.assign(new Error('the body must be a JSON object'), { status: 400 });
+    } catch (e) { return json(req, res, e.status || 400, { error: e.status ? e.message : 'invalid JSON' }); }
 
-    const r = runner.start('check', id);
-    if (r.error === 'not-allowed') return json(req, res, 404, { error: 'this ticket has no check' });
+    const d = decide(body);
+    if (d.error) return json(req, res, d.status, { error: d.error });
+    const r = runner.start(d.action, d.mission);
+    if (r.error === 'not-allowed') return json(req, res, 404, { error: 'not available for this ticket' });
     if (r.error === 'busy') return json(req, res, 409, { error: 'another job is running', job: r.job });
     return json(req, res, 202, { job: r.job });
+  }
+
+  // POST routes: path -> decide(body). Nothing else accepts POST.
+  function postRoute(pathname) {
+    let m;
+    if ((m = pathname.match(/^\/api\/missions\/(\d{2})\/check$/))) return () => ({ action: 'check', mission: m[1] });
+    if ((m = pathname.match(/^\/api\/missions\/(\d{2})\/incident$/))) return () => ({ action: 'incident', mission: m[1] });
+    if (pathname === '/api/lab/up') return () => ({ action: 'lab-up', mission: null });
+    // Deleting the cluster must be typed out, not just clicked: a click can be tricked
+    // (clickjacking in a frame); typing the word "reset" cannot.
+    if (pathname === '/api/lab/reset') return body => (body.confirm === 'reset' ? { action: 'lab-reset', mission: null } : { status: 400, error: 'type "reset" to confirm' });
+    return null;
   }
 
   async function handle(req, res) {
@@ -176,14 +198,15 @@ function createServer({ root = DEFAULT_ROOT, watch = false, env = process.env, p
     let pathname;
     try { pathname = new URL(req.url, 'http://localhost').pathname; } catch (_) { return notFound(req, res); }
 
-    const check = pathname.match(/^\/api\/missions\/(\d{2})\/check$/);
-    if (check) {
+    const decide = postRoute(pathname);
+    if (decide) {
       if (req.method !== 'POST') return text(req, res, 405, 'Method not allowed', { Allow: 'POST' });
-      return runCheck(req, res, check[1]);
+      return protectedPost(req, res, decide);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(req, res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
 
-    if (pathname === '/api/health') return json(req, res, 200, { ok: true, version: VERSION, mode: 'checks', busy: runner.busy });
+    if (pathname === '/api/health') return json(req, res, 200, { ok: true, version: VERSION, mode: 'lab', busy: runner.busy });
+    if (pathname === '/api/lab/status') return json(req, res, 200, await runner.labStatus());
     if (pathname === '/api/session') return json(req, res, 200, { token });
     if (pathname === '/api/missions') return json(req, res, 200, { version: VERSION, sections: SECTIONS, missions: MISSIONS.map(publicMission) });
     if (pathname === '/api/progress') return json(req, res, 200, progress.get());
@@ -191,7 +214,9 @@ function createServer({ root = DEFAULT_ROOT, watch = false, env = process.env, p
 
     const job = pathname.match(/^\/api\/jobs\/([0-9a-f-]{36})$/);
     if (job) {
-      const j = runner.get(job[1]);
+      // ?since=N: only the output after the first N characters (live output)
+      const since = new URL(req.url, 'http://localhost').searchParams.get('since');
+      const j = runner.get(job[1], since !== null && /^\d{1,9}$/.test(since) ? Number(since) : undefined);
       return j ? json(req, res, 200, { job: j }) : notFound(req, res);
     }
 

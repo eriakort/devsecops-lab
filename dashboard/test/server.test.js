@@ -176,6 +176,79 @@ test('run a check: 202, one at a time, result saved as progress', async () => {
   assert.equal(p.passing, 1);
   assert.equal(p.tickets['07'].ok, true);
   assert.equal((await postCheck('05', good)).status, 202, 'free again');
+  s.fake.calls[s.fake.calls.length - 1].child.finish({ stdout: resultJSON('05', false, [{ status: 'FAIL', label: 'x' }]), code: 1 });
+  await waitFor(() => !s.server.runner.busy);
+});
+
+// ---------- lab controls and incidents ----------
+const postTo = async (p, headers, body = '{}') => req(s.port, 'POST', p, headers, body);
+const finishActive = async (opts = { code: 0 }) => {
+  const last = s.fake.calls[s.fake.calls.length - 1];
+  last.child.finish(opts);
+  await waitFor(() => !s.server.runner.busy);
+};
+
+test('every action route has the same protections', async () => {
+  const good = await goodHeaders();
+  const before = s.fake.calls.length;
+  for (const p of ['/api/missions/11/incident', '/api/lab/up', '/api/lab/reset']) {
+    assert.equal((await postTo(p, Object.assign({}, good, { Origin: 'https://evil.example' }))).status, 403, p + ' origin');
+    assert.equal((await postTo(p, Object.assign({}, good, { 'X-Lab-Token': 'nope' }))).status, 403, p + ' token');
+    assert.equal((await postTo(p, Object.assign({}, good, { 'Content-Type': 'text/plain' }))).status, 415, p + ' type');
+    assert.equal((await postTo(p, Object.assign({}, good, { Host: 'evil.example' }))).status, 421, p + ' host');
+    assert.equal((await req(s.port, 'GET', p)).status, 405, p + ' GET');
+  }
+  assert.equal(s.fake.calls.length, before, 'nothing started');
+});
+
+test('incidents: only for tickets that have one', async () => {
+  const good = await goodHeaders();
+  assert.equal((await postTo('/api/missions/07/incident', good)).status, 404);
+  const r = await postTo('/api/missions/11/incident', good);
+  assert.equal(r.status, 202);
+  assert.deepEqual(s.fake.calls[s.fake.calls.length - 1].args, ['incidents/11-cryptominer.sh']);
+  await finishActive();
+});
+
+test('reset needs "reset" typed in the request body', async () => {
+  const good = await goodHeaders();
+  const before = s.fake.calls.length;
+  for (const body of ['{}', '{"confirm":"yes"}', '{"confirm":"RESET"}', '{"confirm":true}', '[]', 'not json', '"reset"']) {
+    assert.equal((await postTo('/api/lab/reset', good, body)).status, 400, body);
+  }
+  assert.equal(s.fake.calls.length, before, 'nothing started');
+  const r = await postTo('/api/lab/reset', good, '{"confirm":"reset"}');
+  assert.equal(r.status, 202);
+  assert.deepEqual(s.fake.calls[s.fake.calls.length - 1].args, ['scripts/lab-reset.sh']);
+  await finishActive();
+});
+
+test('lab up, one job at a time across every action, and live output', async () => {
+  const good = await goodHeaders();
+  const up = await postTo('/api/lab/up', good);
+  assert.equal(up.status, 202);
+  const id = up.json().job.id;
+  assert.equal((await postCheck('06', good)).status, 409);
+  assert.equal((await postTo('/api/missions/02/incident', good)).status, 409);
+  assert.equal((await postTo('/api/lab/reset', good, '{"confirm":"reset"}')).status, 409);
+
+  const child = s.fake.calls[s.fake.calls.length - 1].child;
+  child.stdout.write('>> Creating kind cluster\n');
+  await waitFor(async () => (await get(`/api/jobs/${id}`)).json().job.logLength > 0);
+  const len = (await get(`/api/jobs/${id}`)).json().job.logLength;
+  child.stdout.write('>> Building image\n');
+  await waitFor(async () => (await get(`/api/jobs/${id}`)).json().job.logLength > len);
+  const part = (await get(`/api/jobs/${id}?since=${len}`)).json().job;
+  assert.equal(part.log, '>> Building image\n');
+  assert.equal((await get(`/api/jobs/${id}?since=abc`)).json().job.logOffset, 0);
+  await finishActive({ code: 0 });
+  assert.equal((await get(`/api/jobs/${id}`)).json().job.state, 'done');
+});
+
+test('lab status endpoint', async () => {
+  const r = await get('/api/lab/status');
+  assert.equal(r.status, 200);
+  assert.ok(['running', 'absent', 'tools-missing', 'unknown'].includes(r.json().cluster));
 });
 
 // ---------- listening ----------

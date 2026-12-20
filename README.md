@@ -34,9 +34,9 @@ A practice environment that runs in your browser. You join the fictional company
 
 ## Lab dashboard
 
-The codespace also starts a small dashboard that shows every ticket, runs its check with one click, and marks which tickets pass. It opens in the editor's preview panel; you can also open it from the **PORTS** tab ("Lab dashboard", port 4173). The port is **private**: only you can open it. Keep it that way, because the dashboard can run the checks.
+The codespace also starts a small dashboard that shows every ticket, runs its check and its incident simulation with one click, marks which tickets pass, and has **Lab controls** to start, rebuild or reset the cluster with live output. It opens in the editor's preview panel; you can also open it from the **PORTS** tab ("Lab dashboard", port 4173). The port is **private**: only you can open it. Keep it that way, because the dashboard can run the lab's scripts.
 
-**Run check** runs exactly the same `./scripts/check.sh NN` as the terminal, one at a time. Results are kept in `.lab/progress.json`.
+Every button runs exactly the same script as the terminal command shown next to it, one job at a time. Check results are kept in `.lab/progress.json`. Deleting the cluster asks you to type `reset` first.
 
 ```bash
 ./scripts/dashboard.sh status     # is it running?

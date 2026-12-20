@@ -7,12 +7,97 @@ const { fakeSpawn, resultJSON, waitFor } = require('./helpers.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
-test('planFor: only checks of tickets that have one, by mission id', () => {
-  assert.deepEqual(planFor('check', '07'), { mission: '07', command: 'bash', args: ['scripts/check.sh', '07', '--json'], display: './scripts/check.sh 07' });
+test('planFor: the complete list of what can run', () => {
+  const pick = p => p && { mission: p.mission, command: p.command, args: p.args };
+  assert.deepEqual(pick(planFor('check', '07')), { mission: '07', command: 'bash', args: ['scripts/check.sh', '07', '--json'] });
+  assert.deepEqual(pick(planFor('incident', '02')), { mission: '02', command: 'bash', args: ['incidents/02-leaked-key.sh'] });
+  assert.deepEqual(pick(planFor('incident', '08')), { mission: '08', command: 'bash', args: ['incidents/08-stolen-token.sh'] });
+  assert.deepEqual(pick(planFor('incident', '11')), { mission: '11', command: 'bash', args: ['incidents/11-cryptominer.sh'] });
+  assert.deepEqual(pick(planFor('lab-up')), { mission: null, command: 'bash', args: ['scripts/lab-up.sh'] });
+  assert.deepEqual(pick(planFor('lab-reset')), { mission: null, command: 'bash', args: ['scripts/lab-reset.sh'] });
   for (const [action, id] of [['check', '00'], ['check', '12'], ['check', '99'], ['check', '07; rm -rf /'], ['check', '07 --x'], ['check', '../07'],
-    ['check', ''], ['check', null], ['run', '07'], ['incident', '02'], ['__proto__', '07'], ['constructor', '07']]) {
+    ['check', ''], ['check', null], ['incident', '07'], ['incident', '00'], ['incident', '02;id'], ['incident', null],
+    ['lab-up', '07'], ['lab-reset', '02'], ['run', '07'], ['__proto__', '07'], ['constructor', '07'], ['toString', null]]) {
     assert.equal(planFor(action, id), null, `${action} ${id}`);
   }
+});
+
+test('each action has its own timeout; lab-up gets the longest', () => {
+  assert.ok(planFor('lab-up').timeoutMs > planFor('check', '04').timeoutMs);
+  assert.ok(planFor('check', '04').timeoutMs > planFor('incident', '11').timeoutMs);
+});
+
+test('non-check jobs: stdout is output, exit status decides done/failed', async () => {
+  for (const [code, state] of [[0, 'done'], [1, 'failed'], [127, 'failed']]) {
+    const { spawnImpl, calls } = fakeSpawn();
+    const r = new Runner({ root: ROOT, spawnImpl });
+    const { job } = r.start('lab-up');
+    calls[0].child.finish({ stdout: '>> Creating kind cluster\n', stderr: 'warning\n', code });
+    await waitFor(() => !r.busy);
+    const j = r.get(job.id);
+    assert.equal(j.state, state, `exit ${code}`);
+    assert.match(j.log, /Creating kind cluster/);
+    assert.equal(j.result, null);
+    if (state === 'failed') assert.match(j.error, new RegExp(`exit status ${code}`));
+  }
+});
+
+test('live output: only what came after `since`', async () => {
+  const { spawnImpl, calls } = fakeSpawn();
+  const r = new Runner({ root: ROOT, spawnImpl });
+  const { job } = r.start('incident', '11');
+  calls[0].child.stdout.write('first line\n');
+  await waitFor(() => r.get(job.id).logLength === 11);
+  const a = r.get(job.id, 0);
+  assert.equal(a.log, 'first line\n');
+  calls[0].child.stdout.write('second\n');
+  await waitFor(() => r.get(job.id).logLength === 18);
+  const b = r.get(job.id, a.logLength);
+  assert.deepEqual([b.log, b.logOffset, b.logLength], ['second\n', 11, 18]);
+  assert.equal(r.get(job.id, 999).logOffset, 0, 'a bad offset sends everything');
+  calls[0].child.finish({ code: 0 });
+});
+
+function fakeExec(answers) {
+  const calls = [];
+  const impl = (cmd, args, opts, cb) => {
+    calls.push({ cmd, args, opts });
+    const a = answers[cmd];
+    if (a === 'missing') return setImmediate(() => cb(Object.assign(new Error('spawn ' + cmd + ' ENOENT'), { code: 'ENOENT' }), '', ''));
+    if (a instanceof Error) return setImmediate(() => cb(a, '', ''));
+    setImmediate(() => cb(null, a || '', ''));
+  };
+  return { impl, calls };
+}
+
+test('lab status: cluster and pods, from fixed read-only commands', async () => {
+  const pods = [
+    'kube-system   coredns-1        1/1   Running     0   5m',
+    'shopfast      shopfast-abc     1/1   Running     0   2m',
+    'shopfast      payments-def     0/1   Running     0   2m',
+    'monitoring    miner-x          0/1   CrashLoopBackOff 3 1m',
+    'default       job-done         0/1   Completed   0   9m',
+  ].join('\n');
+  const ex = fakeExec({ kind: 'lab\n', kubectl: pods });
+  const r = new Runner({ root: ROOT, execFileImpl: ex.impl });
+  const s = await r.labStatus();
+  assert.equal(s.cluster, 'running');
+  assert.deepEqual(s.pods, { total: 5, notReady: 2 });
+  assert.deepEqual(ex.calls.map(c => [c.cmd, c.args, c.opts.shell]), [
+    ['kind', ['get', 'clusters'], false],
+    ['kubectl', ['--context', 'kind-lab', 'get', 'pods', '-A', '--no-headers', '--request-timeout=4s'], false],
+  ]);
+  await r.labStatus();
+  assert.equal(ex.calls.length, 2, 'cached for a few seconds');
+});
+
+test('lab status: no cluster, kind missing, kind failing', async () => {
+  assert.equal((await new Runner({ root: ROOT, execFileImpl: fakeExec({ kind: 'other\n' }).impl }).labStatus()).cluster, 'absent');
+  assert.equal((await new Runner({ root: ROOT, execFileImpl: fakeExec({ kind: 'No kind clusters found.\n' }).impl }).labStatus()).cluster, 'absent');
+  assert.equal((await new Runner({ root: ROOT, execFileImpl: fakeExec({ kind: 'missing' }).impl }).labStatus()).cluster, 'tools-missing');
+  assert.equal((await new Runner({ root: ROOT, execFileImpl: fakeExec({ kind: new Error('boom') }).impl }).labStatus()).cluster, 'unknown');
+  const s = await new Runner({ root: ROOT, execFileImpl: fakeExec({ kind: 'lab\n', kubectl: new Error('connection refused') }).impl }).labStatus();
+  assert.deepEqual([s.cluster, s.pods], ['running', null]);
 });
 
 test('starts the check without a shell, in its own process group', () => {
