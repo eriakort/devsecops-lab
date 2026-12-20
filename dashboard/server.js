@@ -206,7 +206,7 @@ function createServer({ root = DEFAULT_ROOT, watch = false, env = process.env, p
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(req, res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
 
     if (pathname === '/api/health') return json(req, res, 200, { ok: true, version: VERSION, mode: 'lab', busy: runner.busy });
-    if (pathname === '/api/lab/status') return json(req, res, 200, await runner.labStatus());
+    if (pathname === '/api/lab/status') return json(req, res, 200, await runner.labStatus({ fresh: new URL(req.url, 'http://localhost').searchParams.get('fresh') === '1' }));
     if (pathname === '/api/session') return json(req, res, 200, { token });
     if (pathname === '/api/missions') return json(req, res, 200, { version: VERSION, sections: SECTIONS, missions: MISSIONS.map(publicMission) });
     if (pathname === '/api/progress') return json(req, res, 200, progress.get());

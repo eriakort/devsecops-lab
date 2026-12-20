@@ -1,5 +1,9 @@
-# Unit tests for the lab dashboard. They also check that dashboard/missions.js still matches
-# the tickets and scripts/check.sh, so a ticket change that breaks the dashboard fails here.
+# Tests for the lab dashboard.
+# - unit: node:test, no npm install (the dashboard has no dependencies). Also checks that
+#   dashboard/missions.js still matches the tickets and scripts/check.sh.
+# - browser: the real page in Chromium (Playwright) plus axe-core WCAG 2.1 AA scans. These
+#   are the only npm packages in the repo: test-only, exact versions, lockfile with integrity
+#   hashes, installed with install scripts disabled.
 name: dashboard
 
 on:
@@ -28,3 +32,23 @@ jobs:
       # No npm install: the dashboard has no dependencies, and the tests use node:test.
       - name: Unit tests
         run: node --test 'dashboard/test/*.test.js'
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: Install test tooling (exact versions from the lockfile, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium for Playwright
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Browser and accessibility tests
+        run: npm run test:browser

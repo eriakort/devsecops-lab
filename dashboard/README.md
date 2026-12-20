@@ -13,7 +13,9 @@ A web view of the lab that runs **inside the codespace**: the tickets, a button 
 | `server.js` | Node's built-in modules only (no npm packages). Serves the page and the API below. |
 | `public-files.js` | The only files the server will send. |
 | `index.html`, `style.css`, `app.js`, `favicon.svg` | The page. `app.js` only fetches data and renders it. Theme from the-last-sysadmin's AI Security trainer, with its own accent colour. |
-| `test/*.test.js` | `node --test 'dashboard/test/*.test.js'` (also run by `.github/workflows/dashboard.yml`). |
+| `test/*.test.js` | Unit tests: `node --test 'dashboard/test/*.test.js'`. No install needed. |
+| `test/browser/*.test.js` | Browser and accessibility tests (Playwright + axe-core). See **Testing**. |
+| `package.json`, `package-lock.json`, `.npmrc` | **Test tooling only**: exact versions, integrity hashes in the lockfile, install scripts disabled. The dashboard itself loads none of it. |
 
 `test/missions.test.js` checks `missions.js` against the tickets (titles, senders, priorities) and against `scripts/check.sh` and `incidents/`, so changing a ticket without updating `missions.js` fails the tests.
 
@@ -52,6 +54,25 @@ If the dashboard server stops while a job runs, the job's processes keep going (
 | `GET /api/jobs/current`, `GET /api/jobs/<id>[?since=N]` | job state, result and output (from character N) |
 | `GET /api/health` | is it up |
 
+## Testing
+
+Both suites run in `.github/workflows/dashboard.yml` on every pull request that touches the dashboard, the tickets, `check.sh` or the incidents.
+
+```bash
+node --test 'dashboard/test/*.test.js'      # unit tests: no install needed
+
+cd dashboard
+npm ci --ignore-scripts                     # Playwright and axe-core, exactly as locked
+npx playwright install chromium             # or: export PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chrome
+npm run test:browser
+```
+
+The browser tests start the **real** server and page, but with a fake process starter: a test decides what a "check" prints and when it ends, so nothing real runs and nothing depends on a cluster. They cover:
+
+- **UI:** navigation, deep links and keyboard use; Copy; Run check with live output, the one-job lock, results, ✓/✗ marks and the score, kept after a reload; incidents; the Lab page with live `lab-up` output, a reset that must be typed, and typed text surviving live updates; a job started elsewhere; a server error; phone width.
+- **Accessibility:** axe-core with the WCAG 2.1 A/AA rules on a ticket with hints open, a running incident, check results, the Lab page and phone/200 % zoom widths. Also: every control reachable with Tab with a visible focus ring, and scrolling output/code reachable by keyboard.
+- Every page is also checked for console errors and Content-Security-Policy violations. axe is injected through Playwright's `evaluate`, which the page's CSP does not apply to, so the policy under test is exactly the one users get.
+
 ## Running it
 
 The codespace starts it on every start (`postStartCommand`). By hand:
@@ -75,7 +96,7 @@ The dashboard can now run commands, so it is protected like any other app that d
 | Deleting the cluster needs `{"confirm":"reset"}`, which the page only sends after you type `reset`. | clickjacking: a hidden frame tricking you into one click |
 | One job at a time, a timeout that kills the whole process group, capped output. | runaway or overlapping jobs |
 | No inline scripts or styles; nothing loaded from other sites (CSP). | injected scripts |
-| No npm runtime dependencies. If one is ever needed, pin it and review it like any other supply-chain change (ticket 06). | supply-chain attacks |
+| No npm runtime dependencies. The test-only tooling is pinned exactly, locked with integrity hashes, installed with `--ignore-scripts`, and updated by Dependabot only after a 7-day cooldown. | supply-chain attacks |
 
 If your codespace's address is ever refused (421), the server log (`.lab/dashboard.log`) prints the Host it saw. Add it to `DASHBOARD_ALLOWED_HOSTS` and restart.
 
@@ -86,4 +107,4 @@ If your codespace's address is ever refused (421), the server log (`.lab/dashboa
 1. ~~**Read-only.** Tickets, sections, commands with a Copy button.~~ Done.
 2. ~~**Checks.** `check.sh --json`, `runner.js`, protected API, progress.~~ Done.
 3. ~~**Lab controls.** Incidents, `lab-up`, reset with typed confirmation, live output.~~ Done.
-4. **Browser tests.** Playwright and axe accessibility checks, as in the-last-sysadmin.
+4. ~~**Browser tests.** Playwright and axe accessibility checks, as in the-last-sysadmin.~~ Done (Chromium; the-last-sysadmin also runs Firefox and WebKit, a possible next step).

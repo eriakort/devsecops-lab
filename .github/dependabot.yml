@@ -1,0 +1,28 @@
+# Keeps pinned versions current without giving up pinning (see ticket 06).
+# Only the dashboard's test tooling and the repository's own workflows are watched.
+# app/requirements.txt is deliberately NOT watched: its old versions are part of the lab
+# (ticket 03 asks students to find and fix them).
+version: 2
+updates:
+  # Test-only packages of the lab dashboard (Playwright, axe-core)
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule:
+      interval: weekly
+    # wait a week after a release before proposing it: most malicious releases are found
+    # and pulled within days
+    cooldown:
+      default-days: 7
+    groups:
+      dashboard-test-tooling:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+
+  # SHA-pinned actions in .github/workflows: Dependabot updates the SHA and the version comment
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
