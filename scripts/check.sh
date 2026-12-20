@@ -28,13 +28,8 @@ header() { title="$1"; echo "$1"; }
 check() { local desc="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$desc"; else fail "$desc"; fi; }
 
 tests_pass() { (cd app && python3 -m pytest -q); }
-ensure_venv() {
-  # Install the app's requirements locally so tests and checks can import it
-  if [ ! -d .lab/venv ]; then python3 -m venv .lab/venv; fi
-  # shellcheck disable=SC1091
-  . .lab/venv/bin/activate
-  pip install --quiet -r app/requirements.txt
-}
+# shellcheck source=lib/venv.sh
+. scripts/lib/venv.sh   # ensure_venv
 
 t="${args[0]:-}"
 case "$t" in
@@ -198,8 +193,21 @@ EOF
     check "incident report at reports/11-cryptominer.md" test -f reports/11-cryptominer.md
     check "report has a timeline, root cause and prevention" bash -c "grep -iq timeline reports/11-cryptominer.md && grep -iq 'root cause' reports/11-cryptominer.md && grep -Eiq 'prevent|lessons' reports/11-cryptominer.md"
     ;;
+  12)
+    header "Ticket 12 - The docs-preview workflow (pwn request)"
+    python3 scripts/lib/check12.py; fails=$((fails+$?))
+    ;;
+  13)
+    header "Ticket 13 - A routine pip install (.pth implant)"
+    ensure_venv; check "functional tests still pass" tests_pass
+    python3 scripts/lib/check13.py; fails=$((fails+$?))
+    ;;
+  14)
+    header "Ticket 14 - CVE Monday (SBOM, VEX and the CRA)"
+    python3 scripts/lib/check14.py; fails=$((fails+$?))
+    ;;
   *)
-    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-11)"; exit 2 ;;
+    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-15)"; exit 2 ;;
 esac
 
 if [ "$json_mode" = 1 ]; then

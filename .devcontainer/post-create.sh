@@ -50,6 +50,10 @@ pip install --quiet --user "semgrep==${SEMGREP_VERSION}"
 
 cd - >/dev/null
 rm -rf "$tmp"
+
+echo ">> zizmor + uv (pip, hash pinned: .devcontainer/tools-requirements.txt)"
+pip install --quiet --user --require-hashes --only-binary :all: -r .devcontainer/tools-requirements.txt
+
 chmod +x scripts/*.sh incidents/*.sh
 
 echo

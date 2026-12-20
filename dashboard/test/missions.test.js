@@ -12,7 +12,7 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const checkSh = read('scripts/check.sh');
 const plainPriority = p => p.replace(/[^A-Za-z ]/g, '').trim(); // "🔴 Critical" -> "Critical"
 
-test('one mission per ticket file, ids 00..12 in order', () => {
+test('one mission per ticket file, ids 00..15 in order', () => {
   const files = fs.readdirSync(path.join(ROOT, 'tickets')).filter(f => /^\d{2}-.*\.md$/.test(f)).sort();
   assert.deepEqual(MISSIONS.map(m => m.ticket), files.map(f => 'tickets/' + f));
   assert.deepEqual(MISSIONS.map(m => m.id), files.map(f => f.slice(0, 2)));

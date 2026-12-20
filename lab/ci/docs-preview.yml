@@ -1,0 +1,42 @@
+# ShopFast's docs-preview workflow (ticket 12). INTENTIONALLY VULNERABLE.
+#
+# In the story this file lives in .github/workflows/. In the lab it is kept HERE, in lab/ci/,
+# where GitHub never runs it: this repository is public, and a live copy of this workflow
+# could really be attacked. Fix it here; ./scripts/check.sh 12 checks this file.
+#
+# What it was meant to do: when someone opens a pull request, build a preview of the docs
+# and post a comment with the result.
+name: docs-preview
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: write-all
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Cache pip downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: docs-pip-${{ runner.os }}
+
+      - name: Build the preview
+        env:
+          SHOPFAST_BOT_TOKEN: ${{ secrets.SHOPFAST_BOT_TOKEN }}
+        run: |
+          echo "Building a docs preview for: ${{ github.event.pull_request.title }}"
+          pip install -r docs/requirements.txt
+          python docs/build.py --out preview/
+
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ secrets.SHOPFAST_BOT_TOKEN }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --body "Docs preview for '${{ github.event.pull_request.title }}' is ready."

@@ -13,9 +13,12 @@ test('planFor: the complete list of what can run', () => {
   assert.deepEqual(pick(planFor('incident', '02')), { mission: '02', command: 'bash', args: ['incidents/02-leaked-key.sh'] });
   assert.deepEqual(pick(planFor('incident', '08')), { mission: '08', command: 'bash', args: ['incidents/08-stolen-token.sh'] });
   assert.deepEqual(pick(planFor('incident', '11')), { mission: '11', command: 'bash', args: ['incidents/11-cryptominer.sh'] });
+  assert.deepEqual(pick(planFor('incident', '12')), { mission: '12', command: 'bash', args: ['incidents/12-pwn-request.sh'] });
+  assert.deepEqual(pick(planFor('incident', '13')), { mission: '13', command: 'bash', args: ['incidents/13-pth-implant.sh'] });
+  assert.deepEqual(pick(planFor('check', '14')), { mission: '14', command: 'bash', args: ['scripts/check.sh', '14', '--json'] });
   assert.deepEqual(pick(planFor('lab-up')), { mission: null, command: 'bash', args: ['scripts/lab-up.sh'] });
   assert.deepEqual(pick(planFor('lab-reset')), { mission: null, command: 'bash', args: ['scripts/lab-reset.sh'] });
-  for (const [action, id] of [['check', '00'], ['check', '12'], ['check', '99'], ['check', '07; rm -rf /'], ['check', '07 --x'], ['check', '../07'],
+  for (const [action, id] of [['check', '00'], ['check', '15'], ['incident', '14'], ['check', '99'], ['check', '07; rm -rf /'], ['check', '07 --x'], ['check', '../07'],
     ['check', ''], ['check', null], ['incident', '07'], ['incident', '00'], ['incident', '02;id'], ['incident', null],
     ['lab-up', '07'], ['lab-reset', '02'], ['run', '07'], ['__proto__', '07'], ['constructor', '07'], ['toString', null]]) {
     assert.equal(planFor(action, id), null, `${action} ${id}`);

@@ -1,0 +1,4 @@
+# pip itself, for the lab venv (.lab/venv). scripts/check.sh installs this before the
+# app requirements, because pip 26.1+ is needed for the uploaded-prior-to cooldown (ticket 13).
+pip==26.3.1 \
+    --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb
