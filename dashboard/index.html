@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>DevSecOps Lab · ShopFast</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="markdown-lite.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      </span>
+      <div>
+        <div class="name">DevSecOps Lab</div>
+        <div class="sub">ShopFast · you are the first DevSecOps engineer</div>
+      </div>
+    </div>
+    <div class="hud">
+      <span class="mode" title="This preview only shows tickets. Run the commands in the terminal.">Read-only preview</span>
+    </div>
+  </header>
+  <main>
+    <nav class="panel" aria-label="Tickets">
+      <div class="view" id="list"><p class="muted">Loading tickets…</p></div>
+    </nav>
+    <section class="brief" id="brief" tabindex="-1" aria-live="polite" aria-label="Ticket">
+      <div class="view"><p class="muted">Loading…</p></div>
+    </section>
+  </main>
+</div>
+<noscript><p class="noscript">This dashboard needs JavaScript. The same tickets are in the <code>tickets/</code> folder.</p></noscript>
+</body>
+</html>
