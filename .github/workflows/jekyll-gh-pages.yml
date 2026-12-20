@@ -42,6 +42,22 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      # The read-only dashboard at /dashboard/ (see dashboard/build-static.js). Jekyll copied the
+      # dashboard's source files there as-is; they would not work without the local server, so
+      # they are replaced by the static build. dashboard/README.html (Jekyll's rendering of the
+      # dashboard README, linked from the main page) is kept.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: Add the read-only dashboard
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" _site   # the Jekyll step runs in a container as root
+          keep="$(mktemp -d)"
+          if [ -f _site/dashboard/README.html ]; then cp _site/dashboard/README.html "$keep/"; fi
+          node dashboard/build-static.js _site/dashboard "$GITHUB_REPOSITORY"
+          if [ -f "$keep/README.html" ]; then cp "$keep/README.html" _site/dashboard/; fi
+          ls _site/dashboard
       - name: Upload artifact
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
 

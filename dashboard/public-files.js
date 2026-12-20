@@ -16,4 +16,13 @@ const STATIC = {
 
 const TICKETS = MISSIONS.map(m => m.ticket);
 
-module.exports = { STATIC, TICKETS };
+// What a browser gets for each mission: commands, never file paths. Used by the server's
+// /api/missions and by build-static.js, so both always send the same shape.
+const publicMission = (m, available = true) => ({
+  id: m.id, section: m.section, kind: m.kind, title: m.title, from: m.from, priority: m.priority, tools: m.tools,
+  check: m.check ? { command: './scripts/check.sh ' + m.check } : null,
+  incident: m.incident ? { command: './' + m.incident.script, verb: m.incident.verb } : null,
+  available,
+});
+
+module.exports = { STATIC, TICKETS, publicMission };
