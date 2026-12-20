@@ -24,6 +24,10 @@ concurrency:
 jobs:
   # Build job
   build:
+    # Learners' copies (made with "Use this template") usually don't have Pages turned on,
+    # so a push there would fail here. Only the original repository publishes on push; in a
+    # copy, turn Pages on (Settings > Pages > GitHub Actions) and run this workflow by hand.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'eriakort/devsecops-lab'
     runs-on: ubuntu-latest
     permissions:
       contents: read # check out the code

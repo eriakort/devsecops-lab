@@ -1,14 +1,21 @@
 # Maintainer self-test: checks the lab itself works end to end (baseline is vulnerable,
 # solutions pass every check). Run manually: Actions tab -> lab-selftest -> Run workflow.
-# Results are posted as a new issue. Takes ~15-25 Actions minutes.
+# Also runs once a month on its own, so a broken download, a moved tool release or an expired
+# pin is noticed before learners hit it. Results are posted as a new issue. Takes ~15-25
+# Actions minutes.
 name: lab-selftest
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 3 2 * *" # 03:23 UTC on the 2nd of every month
 permissions:
   contents: read
   issues: write
 jobs:
   selftest:
+    # Learners' copies (made with "Use this template") contain this workflow too. Only the
+    # original repository runs it on the schedule; anyone can still start it by hand.
+    if: github.event_name != 'schedule' || github.repository == 'eriakort/devsecops-lab'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

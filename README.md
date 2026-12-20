@@ -25,15 +25,18 @@ A practice environment that runs in your browser. You join the fictional company
 
 ## Getting started (browser only)
 
-1. On this repo's GitHub page, click **Code → Codespaces → Create codespace on main**.
+1. Make your own copy: on this repo's GitHub page, click **Use this template → Create a new repository**. Your copy is where your fixes, reports and commit history live (your portfolio, ticket 15), and where ticket 06's pipeline runs.
+2. In **your** copy, click **Code → Codespaces → Create codespace on main**.
    - Pick a machine with **at least 2 cores / 8 GB RAM**.
    - Codespaces has a free monthly allowance for personal accounts. Check your remaining hours under GitHub **Settings → Billing**. **Stop the codespace when you're done** (it also stops on its own after a period of inactivity).
-2. Wait for setup to finish. The first time takes a few minutes while it installs tools.
-3. In the terminal, run:
+3. Wait for setup to finish. The first time takes a few minutes while it installs tools.
+4. In the terminal, run:
    ```bash
    ./scripts/lab-up.sh
    ```
-4. Open `tickets/00-orientation.md` and begin, or read the tickets in the **lab dashboard** (below).
+5. Open `tickets/00-orientation.md` and begin, or read the tickets in the **lab dashboard** (below).
+
+**Without Codespaces:** the same dev container runs on your own computer with Docker and VS Code (**Dev Containers: Clone Repository in Container Volume**), with no usage limits. Give Docker at least 2 CPUs and 8 GB of memory. (Not tested outside Codespaces yet: please open an issue if setup fails.)
 
 ## Lab dashboard
 
@@ -77,3 +80,7 @@ Roughly one ticket per study session (1–2 hours). Commit your work after each 
 - **Kubernetes Goat** (an open-source vulnerable cluster with more attack scenarios) runs on a kind cluster like this one.
 - **Falco** for runtime threat detection.
 - **CKS certification** (Certified Kubernetes Security Specialist). Tickets 07–10 cover a good part of its syllabus.
+
+## Licence and security
+
+MIT licence, see [`LICENSE`](LICENSE). The lab is vulnerable on purpose; [`SECURITY.md`](SECURITY.md) explains what is and isn't a real security problem, and how to report one.

@@ -250,6 +250,7 @@ function listenHost(env = process.env) {
   const host = env.HOST || '127.0.0.1';
   const loopback = ['127.0.0.1', '::1', 'localhost'].includes(host);
   if (!loopback && env.DASHBOARD_ALLOW_REMOTE !== '1') throw new Error(`Refusing to listen on ${host}: the dashboard is for this codespace only. Use 127.0.0.1 (Codespaces forwards it privately).`);
+  if (!loopback) console.warn(`WARNING: listening on ${host} (DASHBOARD_ALLOW_REMOTE=1). Anyone who can reach this port can run the lab's scripts on this machine. Never make the port public.`);
   return host;
 }
 
