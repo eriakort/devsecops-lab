@@ -14,7 +14,7 @@ diff -u app/Dockerfile solutions/files/app/Dockerfile
 | 03 | `files/app/requirements.txt` | Remove unused dependencies, upgrade the rest, re-test |
 | 04 | `files/app/Dockerfile`, `files/app/.dockerignore` | Slim base, no secrets, minimal packages, numeric non-root USER |
 | 05 | `files/app/app.py` | Parameterised SQL; no shell plus input validation; delete debug features |
-| 06 | `files/.github/workflows/security.yml` | Gates on every PR; SHA-pinned actions; checksum-verified tools; least-privilege token |
+| 06 | `files/.github/workflows/security.yml` | Gates on every PR; SHA-pinned actions; tools verified against hashes pinned in the repo; new commits scanned for secrets; least-privilege token |
 | 07 | `files/k8s/shopfast.yaml` | securityContext, limits, Secret, fixed tag, Pod Security Admission `restricted` |
 | 08 | `files/k8s/shopfast.yaml` | No RBAC at all for an app that doesn't use the API; no token mounted |
 | 09 | `files/k8s/networkpolicy.yaml` | Default deny, then allow exactly what's needed |
@@ -30,6 +30,12 @@ Applying the solution: `cp solutions/files/app/config.py app/` and update `/admi
 ## Ticket 05/06: the `0.0.0.0` semgrep finding
 
 Semgrep flags `app.run(host="0.0.0.0")` as "could expose the server publicly". On a laptop that's a fair warning. Inside a container, though, the app *must* listen on all interfaces or nothing can reach it. The solution reads the bind address from a `HOST` environment variable (default `127.0.0.1`), and the Dockerfile sets `HOST=0.0.0.0`. Lesson: scanner findings need **context**. Sometimes the right fix is to restructure the code, and sometimes it is a documented suppression (`# nosemgrep: <rule-id>` plus a comment explaining why).
+
+## Ticket 06: notes
+
+**Two secret scans, not one.** `gitleaks dir` only sees the files as they are now, so it misses a secret that was committed and then "removed" in the next commit (exactly ticket 02). The workflow therefore also runs `gitleaks git` over the commits that the push or pull request adds. It does not scan the *whole* history: the commits from before ticket 01 still contain the old password and token, so a full-history scan would fail on every run. Those secrets were rotated in ticket 01; the gate's job is to stop *new* ones. (Alternative: record the known old findings in a `.gitleaksignore` baseline and scan everything.)
+
+**Where the expected hash comes from matters.** Checking a download against the release's own `checksums.txt` only proves the file wasn't corrupted on the way. In the March 2026 Trivy attack the attackers published a malicious *release* (v0.69.4), and a release can carry a matching checksums file. A SHA-256 written into your repo only changes when someone reviews and commits a new value. When you upgrade, take the new hash from the official release and, where the project signs its releases, verify the signature first.
 
 ## Ticket 02: model report outline
 
