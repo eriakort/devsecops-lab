@@ -1,0 +1,43 @@
+{
+  "digest": "ShopFast vulnerability digest, week 50 of 2026 (Monday 14 December)",
+  "note": "The two Kubernetes CVEs are real (disclosed 8 December 2026). LAB-2026-0001 is INVENTED for this lab: it does not describe a real itsdangerous vulnerability.",
+  "advisories": [
+    {
+      "id": "CVE-2026-124275",
+      "component": "kube-apiserver",
+      "purl": "pkg:golang/k8s.io/kubernetes",
+      "title": "kube-apiserver remote code execution via a data race in CRD printer-column JSONPath",
+      "cvss": 8.0,
+      "preconditions": "An authenticated user who can create or update CustomResourceDefinitions.",
+      "affected": ["<1.35.12", ">=1.36.0 <1.36.8", ">=1.37.0 <1.37.4"],
+      "fixed": ["1.35.12", "1.36.8", "1.37.4"],
+      "known_exploited": false,
+      "references": ["https://www.openwall.com/lists/oss-security/2026/12/08/19"]
+    },
+    {
+      "id": "CVE-2026-126533",
+      "component": "kube-controller-manager (garbage collector)",
+      "purl": "pkg:golang/k8s.io/kubernetes",
+      "title": "Crafted owner references can leak the garbage collector's service account token",
+      "cvss": 8.8,
+      "preconditions": "An authenticated user who can create resources and control Services, Pods or Nodes. Not affected if the garbage collector is disabled, or kube-controller-manager runs with --use-service-account-credentials=false and a client certificate.",
+      "affected": ["<1.35.12", ">=1.36.0 <1.36.8", ">=1.37.0 <1.37.4"],
+      "fixed": ["1.35.12", "1.36.8", "1.37.4"],
+      "known_exploited": false,
+      "references": ["https://www.openwall.com/lists/oss-security/2026/12/08/18"]
+    },
+    {
+      "id": "LAB-2026-0001",
+      "component": "itsdangerous (Python)",
+      "purl": "pkg:pypi/itsdangerous",
+      "title": "FICTIONAL: forged signed cookies accepted by itsdangerous before 2.2.0",
+      "cvss": 9.1,
+      "preconditions": "The application uses itsdangerous to sign session cookies (Flask does, by default).",
+      "affected": ["<2.2.0"],
+      "fixed": ["2.2.0"],
+      "known_exploited": true,
+      "known_exploited_note": "FICTIONAL: for this lab, treat it as listed in a known-exploited catalogue since Friday 11 December 2026.",
+      "references": []
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+# ShopFast's docs-preview workflow, FIXED (solution 12).
+#
+# The preview build runs code from the pull request, so it must run like any untrusted code:
+# - trigger `pull_request`, not `pull_request_target`: a fork's pull request then gets NO
+#   secrets and a read-only token, so there is nothing to steal
+# - the PR title reaches the shell as an environment variable, never pasted into the script
+# - least-privilege token; actions pinned to commit SHAs; checkout keeps no credentials
+# - no shared cache: a cache written by untrusted code must never be restored by a trusted job
+#
+# The old "comment on the pull request" step needed a write token, so it is gone from this
+# workflow. If you want it back, see the ticket's last hint (workflow_run, and its own risks).
+name: docs-preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Build the preview
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "Building a docs preview for: ${PR_TITLE}"
+          pip install --require-hashes -r docs/requirements.txt
+          python docs/build.py --out preview/
+
+      - name: Keep the preview as a build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-preview
+          path: preview/

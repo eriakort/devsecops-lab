@@ -1,0 +1,18 @@
+# Python-based lab tools, installed by post-create.sh with --require-hashes --only-binary :all:
+# Every file pip may download must match one of these SHA-256 hashes (see ticket 06 and 13).
+# To upgrade: change the version AND the hashes (https://pypi.org/project/<name>/#files).
+
+# zizmor: static analysis for GitHub Actions workflows (ticket 12). Wheels for Linux x86_64/aarch64.
+zizmor==1.33.1 \
+    --hash=sha256:49eb92a95347e7da58c3123e4d5b297dbb6fe8ecc328e9db68df14c08e25e151 \
+    --hash=sha256:0927b0f2f86d67a98444ae7fe2529963e29ffc3acff73e588f479f33361c926c \
+    --hash=sha256:05d49c0ba1ba20531b1abe24d839dac3a6d5600d81944547015195d7cfccf336 \
+    --hash=sha256:3ed1dba4e9bbe590515a35359abbbe926c9cbd5f5fe52eb2f7e791250bdc536f
+
+# uv: fast Python package manager. Used in ticket 13 to compile a hash-locked requirements.txt.
+# 0.13.14 on purpose: when this was pinned, newer releases were under 7 days old (ticket 13's cooldown).
+uv==0.13.14 \
+    --hash=sha256:85c4e2d5f0523ada5960ac12795462083e0b5a28a32498637563704d7bff4632 \
+    --hash=sha256:98ca7cfb83b47c85dd565ff4f208d35abdfaca98c62ed71a49262108ee51b63d \
+    --hash=sha256:d20f7c69d247b180edd988d8b2cab0c209f059b6225572a3b417c0567d3f1ac6 \
+    --hash=sha256:222c3d5907eabb564d7e8606c216b53765446a6564f9219aab46824d403f9110

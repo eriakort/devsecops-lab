@@ -50,8 +50,8 @@ test('loads under the Pages sub-path, read-only, with a Codespaces link', async 
   assert.equal(await page.getAttribute('#hud a.btn', 'href'), 'https://codespaces.new/octo/devsecops-lab');
   assert.equal(await page.locator('[data-start]').count(), 0, 'no buttons that run anything');
   assert.equal(await page.locator('.mission[data-id="lab"]').count(), 0, 'no lab controls');
-  assert.equal(await page.locator('.mission').count(), 13);
-  assert.deepEqual(await page.locator('.lvl-head .count').allInnerTexts(), ['1', '2', '2', '2', '4', '1', '1'], 'ticket counts, not check scores');
+  assert.equal(await page.locator('.mission').count(), 16);
+  assert.deepEqual(await page.locator('.lvl-head .count').allInnerTexts(), ['1', '2', '2', '2', '4', '1', '2', '1', '1'], 'ticket counts, not check scores');
   assert.match(await page.innerText('.box.check'), /terminal of your codespace/);
   assert.ok(!requests.some(r => r.includes('/api/')), 'never calls the API');
   await context.close();

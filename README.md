@@ -18,7 +18,10 @@ A practice environment that runs in your browser. You join the fictional company
 | Network segmentation | NetworkPolicy | 09 |
 | Policy as code | Kyverno | 10 |
 | Runtime incident handling | kubectl | 11 |
-| Portfolio write-up | - | 12 |
+| CI/CD attacks: pwn requests, template injection | zizmor, GitHub Actions | 12 |
+| Malicious packages: lock files, hashes, cooldowns | pip, uv | 13 |
+| Vulnerability response: SBOM, VEX, EU Cyber Resilience Act | Trivy, OpenVEX | 14 |
+| Portfolio write-up | - | 15 |
 
 ## Getting started (browser only)
 
@@ -67,7 +70,7 @@ kubectl get pods -A        # what is running?
 
 ## Suggested pace
 
-Roughly one ticket per study session (1–2 hours). Commit your work after each ticket. Your commit history and `reports/` folder become your portfolio (ticket 12).
+Roughly one ticket per study session (1–2 hours). Commit your work after each ticket. Your commit history and `reports/` folder become your portfolio (ticket 15).
 
 ## Going further after this lab
 

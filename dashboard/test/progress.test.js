@@ -16,7 +16,7 @@ test('records, saves and loads results', () => {
   p.record('05', { ok: false, failed: 2, results: [{ status: 'FAIL', label: 'x' }] }, '2026-12-20T10:01:00.000Z');
   const again = new Progress(file).get();
   assert.equal(again.passing, 1);
-  assert.equal(again.checkable, 11);
+  assert.equal(again.checkable, 14);
   assert.deepEqual(again.tickets['07'], { ok: true, failed: 0, results: [{ status: 'PASS', label: 'not privileged' }], at: '2026-12-20T10:00:00.000Z' });
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ['progress.json'], 'no temp files left behind');
 });

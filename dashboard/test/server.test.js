@@ -56,9 +56,9 @@ test('every static file is served', async () => {
   for (const p of ['/index.html', '/style.css', '/app.js', '/markdown-lite.js', '/favicon.svg']) assert.equal((await get(p)).status, 200, p);
 });
 
-test('missions API lists all 13 tickets with commands, and no file paths', async () => {
+test('missions API lists all 16 tickets with commands, and no file paths', async () => {
   const d = (await get('/api/missions')).json();
-  assert.equal(d.missions.length, 13);
+  assert.equal(d.missions.length, 16);
   assert.deepEqual(d.missions.find(m => m.id === '07').check, { command: './scripts/check.sh 07' });
   assert.ok(!JSON.stringify(d).includes('tickets/'));
 });

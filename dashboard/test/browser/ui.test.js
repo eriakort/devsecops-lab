@@ -30,12 +30,12 @@ async function open(hash = '', viewport = { width: 1280, height: 860 }) {
   return { lab, page, context, problems, done: async () => { assert.deepEqual(problems, [], 'console errors, page errors or CSP violations'); } };
 }
 
-test('lists the lab entry and all 13 tickets, grouped by section', async () => {
+test('lists the lab entry and all 16 tickets, grouped by section', async () => {
   const t = await open();
   assert.equal(await t.page.locator('.mission[data-id="lab"]').count(), 1);
-  assert.equal(await t.page.locator('.mission:not([data-id="lab"])').count(), 13);
+  assert.equal(await t.page.locator('.mission:not([data-id="lab"])').count(), 16);
   assert.deepEqual(await t.page.locator('.lvl-head .eyebrow').allInnerTexts(),
-    ['ORIENTATION', 'SECRETS', 'DEPENDENCIES & IMAGE', 'CODE & PIPELINE', 'KUBERNETES HARDENING', 'RUNTIME INCIDENT', 'CAPSTONE']);
+    ['ORIENTATION', 'SECRETS', 'DEPENDENCIES & IMAGE', 'CODE & PIPELINE', 'KUBERNETES HARDENING', 'RUNTIME INCIDENT', 'SUPPLY CHAIN UNDER ATTACK (2026)', 'VULNERABILITY RESPONSE', 'CAPSTONE']);
   await t.done();
 });
 
@@ -118,7 +118,7 @@ test('Run check: live output, busy lock everywhere, result, ✗ in the list, kep
   assert.equal(await page.innerText('.res-state.fail'), '1 failing');
   assert.deepEqual(await page.locator('.results li').allTextContents(), ['✓functional tests still pass', '✗SQL injection fixed']);
   assert.equal(await page.innerText('.mission[data-id="05"] .st'), '✗');
-  assert.match(await page.innerText('#hud'), /0 \/ 11 checks passing/);
+  assert.match(await page.innerText('#hud'), /0 \/ 14 checks passing/);
 
   await page.reload();
   await page.waitForSelector('.mission[data-id="05"] .st');
@@ -134,7 +134,7 @@ test('a passing check: ✓, section count and score go up', async () => {
   await t.lab.finish({ stdout: resultJSON('07', true, [{ status: 'PASS', label: 'not privileged' }]) });
   await t.page.waitForSelector('.res-state.pass');
   assert.equal(await t.page.innerText('.mission[data-id="07"] .st'), '✓');
-  assert.match(await t.page.innerText('#hud'), /1 \/ 11 checks passing/);
+  assert.match(await t.page.innerText('#hud'), /1 \/ 14 checks passing/);
   const k8s = t.page.locator('.lvl', { has: t.page.locator('.eyebrow', { hasText: 'Kubernetes hardening' }) });
   assert.equal(await k8s.locator('.lvl-head .count').innerText(), '1/4');
   await t.done();

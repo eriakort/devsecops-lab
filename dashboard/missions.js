@@ -21,6 +21,8 @@
     { id: 'code', title: 'Code & pipeline', intro: 'Injection bugs, then CI gates so they cannot come back.' },
     { id: 'cluster', title: 'Kubernetes hardening', intro: 'Pod security, least-privilege RBAC, network segmentation and policy as code.' },
     { id: 'runtime', title: 'Runtime incident', intro: 'Something is running that should not be.' },
+    { id: 'attacks', title: 'Supply chain under attack (2026)', intro: 'Two attacks from this year: a pull request that steals a token, and a package that runs at every Python start.' },
+    { id: 'vulnresp', title: 'Vulnerability response', intro: 'Monday morning advisories: SBOM, VEX and the EU Cyber Resilience Act.' },
     { id: 'career', title: 'Capstone', intro: 'Turn the work into evidence an employer can see.' },
   ];
 
@@ -40,7 +42,10 @@
     { id: '09', section: 'cluster', kind: 'ticket', title: 'Everything can talk to everything', from: 'Payments team', priority: 'High', ticket: 'tickets/09-network-policies.md', check: '09', incident: null, tools: ['NetworkPolicy'] },
     { id: '10', section: 'cluster', kind: 'ticket', title: 'Make the rules enforce themselves', from: 'Priya', priority: 'Normal', ticket: 'tickets/10-policy-as-code.md', check: '10', incident: null, tools: ['Kyverno'] },
     { id: '11', section: 'runtime', kind: 'incident', title: 'INCIDENT: "the cluster feels slow"', from: 'Several developers', priority: 'Critical', ticket: 'tickets/11-cryptominer-incident.md', check: '11', incident: { script: 'incidents/11-cryptominer.sh', verb: 'Start the simulation' }, tools: ['kubectl'] },
-    { id: '12', section: 'career', kind: 'capstone', title: 'Capstone: turn this into career evidence', from: 'You, to your future employer', priority: null, ticket: 'tickets/12-capstone-portfolio.md', check: null, incident: null, tools: [] },
+    { id: '12', section: 'attacks', kind: 'incident', title: 'The docs-preview workflow', from: 'Priya', priority: 'Critical', ticket: 'tickets/12-docs-preview-workflow.md', check: '12', incident: { script: 'incidents/12-pwn-request.sh', verb: 'See the attack' }, tools: ['zizmor', 'GitHub Actions'] },
+    { id: '13', section: 'attacks', kind: 'incident', title: 'A routine pip install', from: 'Marco', priority: 'Critical', ticket: 'tickets/13-routine-pip-install.md', check: '13', incident: { script: 'incidents/13-pth-implant.sh', verb: 'Reproduce what happened' }, tools: ['pip', 'uv'] },
+    { id: '14', section: 'vulnresp', kind: 'ticket', title: 'CVE Monday', from: 'Priya', priority: 'High', ticket: 'tickets/14-cve-monday.md', check: '14', incident: null, tools: ['trivy', 'OpenVEX', 'kubectl'] },
+    { id: '15', section: 'career', kind: 'capstone', title: 'Capstone: turn this into career evidence', from: 'You, to your future employer', priority: null, ticket: 'tickets/15-capstone-portfolio.md', check: null, incident: null, tools: [] },
   ];
 
   const byId = id => MISSIONS.find(m => m.id === id) || null;

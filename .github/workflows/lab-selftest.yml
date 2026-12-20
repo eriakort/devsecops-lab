@@ -30,10 +30,14 @@ jobs:
           kubectl get pods -A
           echo "### BASELINE incident 08"; ./incidents/08-stolen-token.sh; echo "rc=$?"
           for t in 01 03 04 05 07 08 09; do echo "### BASELINE check $t"; ./scripts/check.sh $t; echo "rc=$?"; done
+          echo "### BASELINE incident 12"; ./incidents/12-pwn-request.sh; echo "rc=$?"
+          echo "### BASELINE incident 13"; ./incidents/13-pth-implant.sh; echo "rc=$?"
+          for t in 12 13 14; do echo "### BASELINE check $t"; ./scripts/check.sh $t; echo "rc=$?"; done
           echo "### incident 02"; ./incidents/02-leaked-key.sh; echo "rc=$?"
           gitleaks git . --no-banner --log-opts="--all" ; echo "gitleaks-history rc=$?"
           echo "### APPLY SOLUTIONS"
           cp -r solutions/files/. .
+          rm -rf .lab/venv   # ticket 13: rebuild the venv (it holds the implant) from the hash-locked requirements
           curl -fsSL -o "$RUNNER_TEMP/kyverno.yaml" https://github.com/kyverno/kyverno/releases/download/v1.19.2/install.yaml
           echo "4f785937dc7fe49a0731108b15def1538923c73d9236255bc69d94d498037969  $RUNNER_TEMP/kyverno.yaml" | sha256sum -c - && \
             kubectl create -f "$RUNNER_TEMP/kyverno.yaml" >/dev/null; echo "kyverno install rc=$?"
@@ -46,6 +50,12 @@ jobs:
           key=$(cat .lab/leaked-key-id); c=$(git log --all --reverse --format=%h -S "$key" | head -1)
           printf "Key $key in commit $c. Revoked and rotated. Reviewed CloudTrail logs.\n" > reports/02-leaked-key.md
           for t in 01 02 03 04 05 06 07 08 09 10; do echo "### SOLVED check $t"; ./scripts/check.sh $t; echo "rc=$?"; done
+          printf "# Pwn request\npull_request_target ran fork code with SHOPFAST_BOT_TOKEN. Revoke and rotate it.\n" > reports/12-pwn-request.md
+          printf "# .pth implant\nThe .pth hook saw SHOPFAST_PAYMENTS_API_KEY. Revoked and rotated.\n" > reports/13-pth-implant.md
+          python3 solutions/tools/14-model-answer.py; echo "model answer 14 rc=$?"
+          for t in 12 13 14; do echo "### SOLVED check $t"; ./scripts/check.sh $t; echo "rc=$?"; done
+          echo "### SOLVED incident 12"; ./incidents/12-pwn-request.sh; echo "rc=$?"
+          echo "### SOLVED incident 13"; ./incidents/13-pth-implant.sh; echo "rc=$?"
           echo "### SOLVED incident 08"; ./incidents/08-stolen-token.sh; echo "rc=$?"
           echo "### incident 11"; ./incidents/11-cryptominer.sh; echo "rc=$?"
           kubectl -n monitoring rollout status deploy/node-metrics-agent --timeout=120s; sleep 20
@@ -64,7 +74,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sed -e 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/log.txt" | grep -Ev '^\s*$' > clean.txt
-          { echo '```'; grep -E '^###|PASS|FAIL|WARN|rc=|SUCCESS|blocked|Attack|error|Error|denied|xmr' clean.txt | head -c 60000; echo '```'; } > body.md
+          { echo '```'; grep -E '^###|PASS|FAIL|WARN|rc=|SUCCESS|blocked|BLOCKED|RESULT|Attack|error|Error|denied|xmr' clean.txt | head -c 60000; echo '```'; } > body.md
           gh issue create --repo "$GITHUB_REPOSITORY" --title "selftest $(date -u +%H:%M:%S)" --body-file body.md
           tail -c 60000 clean.txt > full.md
           n=$(gh issue list --repo "$GITHUB_REPOSITORY" --limit 1 --json number -q '.[0].number')

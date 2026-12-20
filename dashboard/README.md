@@ -23,8 +23,8 @@ A web view of the lab that runs **inside the codespace**: the tickets, a button 
 
 | Button | Runs | Timeout |
 |---|---|---|
-| **Run check** (tickets 01–11) | `bash scripts/check.sh NN --json` | 15 min |
-| **Start the simulation** / **Reproduce the attack** (tickets 02, 08, 11) | `bash incidents/<script>.sh` | 5 min |
+| **Run check** (tickets 01–14) | `bash scripts/check.sh NN --json` | 15 min |
+| **Start the simulation** / **Reproduce the attack** / **See the attack** / **Reproduce what happened** (tickets 02, 08, 11, 12, 13) | `bash incidents/<script>.sh` | 5 min |
 | **Start the lab** / **Rebuild & redeploy** (Lab controls) | `bash scripts/lab-up.sh` | 30 min |
 | **Delete the cluster** (Lab controls, after typing `reset`) | `bash scripts/lab-reset.sh` | 10 min |
 
