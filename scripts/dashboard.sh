@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The lab dashboard (read-only preview of the tickets).
+# The lab dashboard: tickets, and a button to run their checks.
 #   ./scripts/dashboard.sh start     start it in the background (does nothing if it already runs)
 #   ./scripts/dashboard.sh stop
 #   ./scripts/dashboard.sh status

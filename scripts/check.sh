@@ -1,13 +1,30 @@
 #!/usr/bin/env bash
 # Automated checker:  ./scripts/check.sh <ticket-number>    e.g.  ./scripts/check.sh 03
 # Prints PASS/FAIL for each acceptance criterion in the ticket.
+#
+#   ./scripts/check.sh 03 --json   machine-readable result for the lab dashboard: ONE JSON
+#                                  object on stdout; everything else goes to stderr.
+#   {"ticket":"03","title":"...","ok":false,"failed":1,"results":[{"status":"PASS","label":"..."}]}
+# The exit status is the same in both modes: 0 all passed, 1 something failed, 2 bad usage.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
+json_mode=0; args=()
+for a in "$@"; do case "$a" in --json) json_mode=1 ;; *) args+=("$a") ;; esac; done
+if [ "$json_mode" = 1 ]; then
+  CHECK_RESULTS="$(mktemp)"; export CHECK_RESULTS
+  trap 'rm -f "$CHECK_RESULTS"' EXIT
+  exec 3>&1 1>&2 # fd 3 = the real stdout (for the JSON); all other output goes to stderr
+fi
+
 fails=0
-pass() { printf '  \033[32mPASS\033[0m %s\n' "$1"; }
-fail() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fails=$((fails+1)); }
-warn() { printf '  \033[33mWARN\033[0m %s\n' "$1"; }
+title=""
+# record <PASS|FAIL|WARN> <label>: one tab-separated line per result (JSON mode only)
+record() { if [ "$json_mode" = 1 ]; then printf '%s\t%s\n' "$1" "${2//$'\n'/ }" >>"$CHECK_RESULTS"; fi; }
+pass() { record PASS "$1"; printf '  \033[32mPASS\033[0m %s\n' "$1"; }
+fail() { record FAIL "$1"; printf '  \033[31mFAIL\033[0m %s\n' "$1"; fails=$((fails+1)); }
+warn() { record WARN "$1"; printf '  \033[33mWARN\033[0m %s\n' "$1"; }
+header() { title="$1"; echo "$1"; }
 check() { local desc="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$desc"; else fail "$desc"; fi; }
 
 tests_pass() { (cd app && python3 -m pytest -q); }
@@ -19,16 +36,16 @@ ensure_venv() {
   pip install --quiet -r app/requirements.txt
 }
 
-t="${1:-}"
+t="${args[0]:-}"
 case "$t" in
   01|1)
-    echo "Ticket 01 - Secrets in source code"
+    header "Ticket 01 - Secrets in source code"
     check "gitleaks finds no secrets in app/ (current files)" gitleaks dir app --no-banner --exit-code 1
     check "config.py reads values from environment variables" grep -Eq 'os\.(environ|getenv)' app/config.py
     ensure_venv; check "functional tests still pass" tests_pass
     ;;
   02|2)
-    echo "Ticket 02 - Leaked cloud key incident"
+    header "Ticket 02 - Leaked cloud key incident"
     if [ ! -f .lab/leaked-key-id ]; then fail "incident not started - run ./incidents/02-leaked-key.sh first"; else
       key="$(cat .lab/leaked-key-id)"
       f=reports/02-leaked-key.md
@@ -40,13 +57,13 @@ case "$t" in
     fi
     ;;
   03|3)
-    echo "Ticket 03 - Vulnerable dependencies"
+    header "Ticket 03 - Vulnerable dependencies"
     check "trivy finds no HIGH/CRITICAL vulns in requirements.txt" \
       trivy fs --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1 app/requirements.txt
     ensure_venv; check "functional tests still pass" tests_pass
     ;;
   04|4)
-    echo "Ticket 04 - Harden the Dockerfile"
+    header "Ticket 04 - Harden the Dockerfile"
     if docker build -q -t shopfast:check app/ >/dev/null 2>&1; then
       pass "image builds"
       user="$(docker inspect -f '{{.Config.User}}' shopfast:check)"
@@ -59,7 +76,7 @@ case "$t" in
     check ".dockerignore exists in app/" test -f app/.dockerignore
     ;;
   05|5)
-    echo "Ticket 05 - Vulnerabilities in the code"
+    header "Ticket 05 - Vulnerabilities in the code"
     ensure_venv
     check "functional tests still pass" tests_pass
     check "SQL injection fixed (/products?q=' OR 1=1 -- does not leak hidden items)" python3 - <<'EOF'
@@ -83,7 +100,7 @@ EOF
     check "Flask debug mode is off" bash -c "! grep -Eq 'debug *= *True' app/app.py"
     ;;
   06|6)
-    echo "Ticket 06 - Security gates in the CI pipeline"
+    header "Ticket 06 - Security gates in the CI pipeline"
     wf=.github/workflows/security.yml
     check "workflow exists at $wf" test -f "$wf"
     if [ -f "$wf" ]; then
@@ -98,7 +115,7 @@ EOF
     echo "  (Also push it and confirm the run in the GitHub 'Actions' tab.)"
     ;;
   07|7)
-    echo "Ticket 07 - Harden the Deployment"
+    header "Ticket 07 - Harden the Deployment"
     json="$(kubectl -n shopfast get deploy shopfast -o json 2>/dev/null)" || { fail "deployment shopfast not found - run ./scripts/lab-up.sh"; json=""; }
     if [ -n "$json" ]; then
       echo "$json" > .lab/deploy.json
@@ -123,15 +140,18 @@ checks = [
   ("image tag is not ':latest'", not c["image"].endswith(":latest") and ":" in c["image"]),
 ]
 bad = 0
+results = __import__("os").environ.get("CHECK_RESULTS")  # set in --json mode
 for name, ok in checks:
     print(("  \033[32mPASS\033[0m " if ok else "  \033[31mFAIL\033[0m ") + name); bad += (not ok)
+    if results:
+        with open(results, "a") as f: f.write(("PASS" if ok else "FAIL") + "\t" + name + "\n")
 raise SystemExit(1 if bad else 0)
 EOF
       check "deployment is healthy (all replicas ready)" kubectl -n shopfast rollout status deploy/shopfast --timeout=60s
     fi
     ;;
   08|8)
-    echo "Ticket 08 - Least-privilege RBAC"
+    header "Ticket 08 - Least-privilege RBAC"
     sa="system:serviceaccount:shopfast:shopfast"
     check "cluster-admin binding 'shopfast-admin' removed" bash -c "! kubectl get clusterrolebinding shopfast-admin"
     check "SA cannot list secrets cluster-wide" bash -c "[ \"\$(kubectl auth can-i list secrets -A --as=$sa)\" = no ]"
@@ -141,7 +161,7 @@ EOF
     if [ "$am" = "false" ]; then pass "token not auto-mounted into the pod"; else fail "pod still auto-mounts its service account token (automountServiceAccountToken: false)"; fi
     ;;
   09|9)
-    echo "Ticket 09 - Network segmentation"
+    header "Ticket 09 - Network segmentation"
     check "at least one NetworkPolicy in namespace shopfast" bash -c "[ \$(kubectl -n shopfast get networkpolicy --no-headers 2>/dev/null | wc -l) -gt 0 ]"
     probe() { # probe <labels> <url> -> exit 0 if reachable. The pod is hardened so
       # Pod Security / Kyverno policies from later tickets don't block it.
@@ -154,7 +174,7 @@ EOF
     check "a pod labelled app=checkout CAN reach payments"          probe app=checkout http://payments.shopfast.svc/
     ;;
   10)
-    echo "Ticket 10 - Policy as code (Kyverno)"
+    header "Ticket 10 - Policy as code (Kyverno)"
     check "Kyverno is running" kubectl -n kyverno rollout status deploy/kyverno-admission-controller --timeout=30s
     # Test pods go to the 'default' namespace (no Pod Security labels there), so a
     # rejection can only come from your Kyverno policies.
@@ -170,7 +190,7 @@ EOF
     check "hardened shopfast deployment still passes admission" bash -c "kubectl -n shopfast get deploy shopfast -o yaml | kubectl apply --dry-run=server -f -"
     ;;
   11)
-    echo "Ticket 11 - Cryptominer incident"
+    header "Ticket 11 - Cryptominer incident"
     check "evidence saved in reports/11-evidence/" bash -c "ls reports/11-evidence/* >/dev/null"
     check "evidence includes the workload's YAML" bash -c "grep -rqs node-metrics-agent reports/11-evidence/"
     check "evidence includes container logs" bash -c "grep -rqs 'xmr-worker' reports/11-evidence/"
@@ -179,8 +199,21 @@ EOF
     check "report has a timeline, root cause and prevention" bash -c "grep -iq timeline reports/11-cryptominer.md && grep -iq 'root cause' reports/11-cryptominer.md && grep -Eiq 'prevent|lessons' reports/11-cryptominer.md"
     ;;
   *)
-    echo "Usage: ./scripts/check.sh <ticket-number>   (01-11)"; exit 2 ;;
+    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-11)"; exit 2 ;;
 esac
+
+if [ "$json_mode" = 1 ]; then
+  # Build the JSON with Python's json module, so labels are always escaped correctly.
+  python3 - "$CHECK_RESULTS" "$t" "$title" "$fails" >&3 <<'EOF'
+import json, sys
+path, ticket, title, fails = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+results = []
+for line in open(path, encoding="utf-8", errors="replace"):
+    status, _, label = line.rstrip("\n").partition("\t")
+    results.append({"status": status, "label": label})
+print(json.dumps({"ticket": ticket.zfill(2), "title": title, "ok": fails == 0, "failed": fails, "results": results}))
+EOF
+fi
 
 echo
 if [ "$fails" -eq 0 ]; then echo "All checks passed. Nice work - commit your changes."; else echo "$fails check(s) failing. Re-read the ticket hints, or peek at solutions/ if stuck."; exit 1; fi

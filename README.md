@@ -32,18 +32,18 @@ A practice environment that runs in your browser. You join the fictional company
    ```
 4. Open `tickets/00-orientation.md` and begin, or read the tickets in the **lab dashboard** (below).
 
-## Lab dashboard (preview)
+## Lab dashboard
 
-The codespace also starts a small dashboard that shows every ticket with its commands. It opens in the editor's preview panel; you can also open it from the **PORTS** tab ("Lab dashboard", port 4173). The port is **private**: only you can open it. Keep it that way.
+The codespace also starts a small dashboard that shows every ticket, runs its check with one click, and marks which tickets pass. It opens in the editor's preview panel; you can also open it from the **PORTS** tab ("Lab dashboard", port 4173). The port is **private**: only you can open it. Keep it that way, because the dashboard can run the checks.
 
-For now the dashboard is **read-only**: it shows tickets and gives you the commands to copy into the terminal. It runs nothing. Running checks from the dashboard comes next.
+**Run check** runs exactly the same `./scripts/check.sh NN` as the terminal, one at a time. Results are kept in `.lab/progress.json`.
 
 ```bash
 ./scripts/dashboard.sh status     # is it running?
 ./scripts/dashboard.sh restart    # restart it (log: .lab/dashboard.log)
 ```
 
-How it is built, and why: [`dashboard/README.md`](dashboard/README.md).
+How it is built, and the security rules it follows: [`dashboard/README.md`](dashboard/README.md).
 
 ## How a ticket works
 
