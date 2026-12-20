@@ -5,9 +5,8 @@
   "description": "ShopFast DevSecOps Lab dashboard and interactive ticket runner.",
   "license": "MIT",
   "scripts": {
-    "dev": "PORT=3000 HOST=0.0.0.0 DASHBOARD_ALLOW_REMOTE=1 node dashboard/server.js",
+    "start": "node dashboard/server.js",
     "build": "node --check dashboard/server.js && node --check dashboard/runner.js && node --check dashboard/progress.js && node --check dashboard/missions.js && node --check dashboard/public-files.js && node --check dashboard/app.js && node --check dashboard/markdown-lite.js",
-    "start": "PORT=3000 HOST=0.0.0.0 DASHBOARD_ALLOW_REMOTE=1 node dashboard/server.js",
     "test": "node --test 'dashboard/test/*.test.js'",
     "lint": "node --check dashboard/server.js && node --check dashboard/runner.js && node --check dashboard/progress.js && node --check dashboard/missions.js && node --check dashboard/public-files.js && node --check dashboard/app.js && node --check dashboard/markdown-lite.js"
   }
