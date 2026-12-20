@@ -100,7 +100,9 @@
   function renderHud() {
     if (STATIC) {
       $('hud').innerHTML = `<span class="mode" title="Checks, incidents and lab controls run in your codespace">Read-only copy</span>`
-        + (REPO ? `<a class="btn primary" href="https://codespaces.new/${esc(REPO)}" target="_blank" rel="noopener noreferrer">Open the lab in Codespaces</a>` : '');
+        // A copy of their own ("Use this template") is where learners' fixes and reports are kept;
+        // a codespace opened on this repository can't push its work anywhere.
+        + (REPO ? `<a class="btn primary" href="https://github.com/${esc(REPO)}/generate" target="_blank" rel="noopener noreferrer" title="Use this template: creates your own copy of the lab on GitHub, then open a codespace on it">Start the lab: make your copy</a>` : '');
       return;
     }
     const busy = running() ? `<a class="mode busy" href="${jobPage(job)}">Running ${esc(job.display)}…</a>` : '';

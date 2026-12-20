@@ -43,11 +43,11 @@ async function open(hash = '', viewport = { width: 1280, height: 860 }) {
   return { context, page, problems };
 }
 
-test('loads under the Pages sub-path, read-only, with a Codespaces link', async () => {
+test('loads under the Pages sub-path, read-only, with a link to make your own copy', async () => {
   const { context, page, problems } = await open('#/ticket/07');
   assert.equal(await page.innerText('.view h1'), 'The pod can take over the node');
   assert.match(await page.innerText('#hud'), /Read-only copy/);
-  assert.equal(await page.getAttribute('#hud a.btn', 'href'), 'https://codespaces.new/octo/devsecops-lab');
+  assert.equal(await page.getAttribute('#hud a.btn', 'href'), 'https://github.com/octo/devsecops-lab/generate');
   assert.equal(await page.locator('[data-start]').count(), 0, 'no buttons that run anything');
   assert.equal(await page.locator('.mission[data-id="lab"]').count(), 0, 'no lab controls');
   assert.equal(await page.locator('.mission').count(), 16);

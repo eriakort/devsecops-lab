@@ -63,7 +63,7 @@ node dashboard/build-static.js /tmp/site/dashboard owner/repo   # try it locally
 ```
 
 - It contains the page files plus `data/missions.json` and `data/tickets/<id>.json`: the same data the server's API sends (a test compares them).
-- A `<meta name="lab-mode" content="static">` tag makes `app.js` read those files and hide every button that runs something, and the Lab controls. An **Open the lab in Codespaces** link takes the reader to `https://codespaces.new/<owner>/<repo>`.
+- A `<meta name="lab-mode" content="static">` tag makes `app.js` read those files and hide every button that runs something, and the Lab controls. A **Start the lab: make your copy** link takes the reader to `https://github.com/<owner>/<repo>/generate` ("Use this template"), so their work lives in their own repository.
 - GitHub Pages cannot send custom headers, so the server's Content-Security-Policy and Referrer-Policy are added as `<meta>` tags. A browser test checks that an injected inline script is blocked.
 - The build deletes and recreates its output folder, so it refuses the repository, any folder above it, and `/`.
 
