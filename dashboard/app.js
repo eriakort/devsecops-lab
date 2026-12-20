@@ -16,6 +16,11 @@
   };
   const POLL_MS = 1000;
   const $ = id => document.getElementById(id);
+  // The read-only copy on GitHub Pages (built by build-static.js) says so in a <meta> tag:
+  // it reads data/*.json instead of the API, and has no buttons that run anything.
+  const metaContent = name => { const el = document.querySelector(`meta[name="${name}"]`); return el ? el.getAttribute('content') || '' : ''; };
+  const STATIC = metaContent('lab-mode') === 'static';
+  const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(metaContent('lab-repo')) ? metaContent('lab-repo') : '';
 
   let data = null; // { sections, missions }
   let progress = { checkable: 0, passing: 0, tickets: {} };
@@ -48,7 +53,11 @@
     if (res.status === 403) { await getToken(true); res = await go(); } // the server restarted: new session token
     return { status: res.status, body: await res.json().catch(() => ({})) };
   }
-  async function loadLab(fresh) { try { lab = await getJSON('/api/lab/status' + (fresh ? '?fresh=1' : '')); } catch (_) { lab = null; } }
+  async function loadLab(fresh) {
+    if (STATIC) return;
+    try { lab = await getJSON('/api/lab/status' + (fresh ? '?fresh=1' : '')); } catch (_) { lab = null; }
+  }
+  const ticketURL = id => (STATIC ? `data/tickets/${encodeURIComponent(id)}.json` : `/api/missions/${encodeURIComponent(id)}/ticket`);
 
   // ---------- small helpers ----------
   const running = () => !!job && job.state === 'running';
@@ -89,6 +98,11 @@
 
   // ---------- header ----------
   function renderHud() {
+    if (STATIC) {
+      $('hud').innerHTML = `<span class="mode" title="Checks, incidents and lab controls run in your codespace">Read-only copy</span>`
+        + (REPO ? `<a class="btn primary" href="https://codespaces.new/${esc(REPO)}" target="_blank" rel="noopener noreferrer">Open the lab in Codespaces</a>` : '');
+      return;
+    }
     const busy = running() ? `<a class="mode busy" href="${jobPage(job)}">Running ${esc(job.display)}…</a>` : '';
     $('hud').innerHTML = `${busy}<span class="score"><b>${progress.passing}</b> / ${progress.checkable} checks passing</span>`;
   }
@@ -104,14 +118,14 @@
     const [cls, label] = CLUSTER[(lab && lab.cluster) || 'unknown'];
     const labOn = page === 'lab';
     const labMark = running() && isLab(job) ? '<span class="st st-run" title="Running">●</span>' : `<span class="dot ${cls}" title="${esc(label)}"></span>`;
-    let html = `<div class="lvl"><button class="mission lab${labOn ? ' on' : ''}" type="button" data-id="lab"${labOn ? ' aria-current="true"' : ''}>
+    let html = STATIC ? '' : `<div class="lvl"><button class="mission lab${labOn ? ' on' : ''}" type="button" data-id="lab"${labOn ? ' aria-current="true"' : ''}>
         <span class="num">⌂</span><span class="m-main"><span class="m-kind">Lab controls</span>${esc(label)}</span>${labMark}</button></div>`;
     html += data.sections.map(s => {
       const ms = data.missions.filter(m => m.section === s.id);
       if (!ms.length) return '';
       const done = ms.filter(m => status(m.id) && status(m.id).ok).length;
       const checkable = ms.filter(m => m.check).length;
-      return `<div class="lvl"><div class="lvl-head"><span class="eyebrow">${esc(s.title)}</span><span class="count">${checkable ? `${done}/${checkable}` : ms.length}</span></div>
+      return `<div class="lvl"><div class="lvl-head"><span class="eyebrow">${esc(s.title)}</span><span class="count">${checkable && !STATIC ? `${done}/${checkable}` : ms.length}</span></div>
         <div class="lvl-topic">${esc(s.intro)}</div>
         ${ms.map(m => { const on = page && page.id === m.id; return `<button class="mission${on ? ' on' : ''}" type="button" data-id="${esc(m.id)}"${on ? ' aria-current="true"' : ''}>
           <span class="num">${esc(m.id)}</span>
@@ -145,10 +159,10 @@
     const boxes = [];
     if (m.incident) boxes.push(`<div class="box incident"><span class="label">${esc(m.incident.verb)}</span>
       <div class="cmd"><code>${esc(m.incident.command)}</code>${copyBtn(m.incident.command)}</div>
-      <div class="run-row">${actionBtn(`data-start="incident" data-id="${esc(m.id)}"`, m.incident.verb, { mine: job && job.mission === m.id && job.action === 'incident' })}<span class="hint">Do this before you start the ticket.</span></div></div>`);
+      ${STATIC ? '<p class="hint">Run it in the terminal of your codespace before you start the ticket.</p>' : `<div class="run-row">${actionBtn(`data-start="incident" data-id="${esc(m.id)}"`, m.incident.verb, { mine: job && job.mission === m.id && job.action === 'incident' })}<span class="hint">Do this before you start the ticket.</span></div>`}</div>`);
     if (m.check) boxes.push(`<div class="box check"><span class="label">Check your work</span>
       <div class="cmd"><code>${esc(m.check.command)}</code>${copyBtn(m.check.command)}</div>
-      <div class="run-row">${actionBtn(`data-start="check" data-id="${esc(m.id)}"`, 'Run check', { mine: job && job.mission === m.id && job.action === 'check' })}<span class="hint">The same check as the terminal command. Some take a few minutes.</span></div></div>`);
+      ${STATIC ? '<p class="hint">Run it in the terminal of your codespace: it prints PASS or FAIL for each objective.</p>' : `<div class="run-row">${actionBtn(`data-start="check" data-id="${esc(m.id)}"`, 'Run check', { mine: job && job.mission === m.id && job.action === 'check' })}<span class="hint">The same check as the terminal command. Some take a few minutes.</span></div>`}</div>`);
     const sim = job && job.mission === m.id && job.action === 'incident' ? jobBox(job, m.incident.verb) : '';
     return `<div class="eyebrow">${esc(section ? section.title : '')} · ${esc(KIND_LABEL[m.kind] || 'Ticket')} ${esc(m.id)}</div>
       <h1>${esc(m.title)}</h1>
@@ -236,6 +250,7 @@
   }
 
   async function show(target, { focus = false } = {}) {
+    if (target === 'lab' && STATIC) target = data.missions[0].id; // no lab in the read-only copy
     if (target === 'lab') {
       page = 'lab';
       if (location.hash !== '#/lab') history.replaceState(null, '', '#/lab');
@@ -251,7 +266,7 @@
       refresh();
       if (focus) $('brief').focus(); // at once: keyboard users should not wait for the text to load
       try {
-        if (!tickets.has(m.id)) tickets.set(m.id, (await getJSON(`/api/missions/${encodeURIComponent(m.id)}/ticket`)).markdown);
+        if (!tickets.has(m.id)) tickets.set(m.id, (await getJSON(ticketURL(m.id))).markdown);
         if (page === m) renderPage();
       } catch (e) {
         $('brief').innerHTML = `<div class="view"><div class="error">Could not load ticket ${esc(m.id)}: ${esc(e.message)}</div></div>`;
@@ -363,9 +378,17 @@
   // ---------- start ----------
   (async function init() {
     try {
-      [data, progress, job] = await Promise.all([getJSON('/api/missions'), getJSON('/api/progress'), getJSON('/api/jobs/current').then(r => r.job)]);
+      if (STATIC) {
+        data = await getJSON('data/missions.json');
+        progress = { checkable: data.missions.filter(m => m.check).length, passing: 0, tickets: {} };
+        job = null;
+      } else {
+        [data, progress, job] = await Promise.all([getJSON('/api/missions'), getJSON('/api/progress'), getJSON('/api/jobs/current').then(r => r.job)]);
+      }
     } catch (e) {
-      $('list').innerHTML = `<div class="error">Could not load the tickets (${esc(e.message)}). Is the dashboard running? Try <code>./scripts/dashboard.sh status</code>.</div>`;
+      $('list').innerHTML = STATIC
+        ? `<div class="error">Could not load the tickets (${esc(e.message)}).</div>`
+        : `<div class="error">Could not load the tickets (${esc(e.message)}). Is the dashboard running? Try <code>./scripts/dashboard.sh status</code>.</div>`;
       $('brief').innerHTML = '';
       return;
     }

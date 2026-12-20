@@ -43,6 +43,8 @@ Every button runs exactly the same script as the terminal command shown next to 
 ./scripts/dashboard.sh restart    # restart it (log: .lab/dashboard.log)
 ```
 
+**Read the tickets without a codespace:** a read-only copy of the dashboard is online at <https://eriakort.github.io/devsecops-lab/dashboard/>. It shows every ticket and its commands; checks, incidents and lab controls only run in your codespace.
+
 How it is built, and the security rules it follows: [`dashboard/README.md`](dashboard/README.md).
 
 ## How a ticket works

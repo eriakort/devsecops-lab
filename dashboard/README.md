@@ -54,6 +54,19 @@ If the dashboard server stops while a job runs, the job's processes keep going (
 | `GET /api/jobs/current`, `GET /api/jobs/<id>[?since=N]` | job state, result and output (from character N) |
 | `GET /api/health` | is it up |
 
+## Read-only copy on GitHub Pages
+
+<https://eriakort.github.io/devsecops-lab/dashboard/> is the same page without the server, built by `build-static.js` in the Pages workflow (`.github/workflows/jekyll-gh-pages.yml`):
+
+```bash
+node dashboard/build-static.js /tmp/site/dashboard owner/repo   # try it locally
+```
+
+- It contains the page files plus `data/missions.json` and `data/tickets/<id>.json`: the same data the server's API sends (a test compares them).
+- A `<meta name="lab-mode" content="static">` tag makes `app.js` read those files and hide every button that runs something, and the Lab controls. An **Open the lab in Codespaces** link takes the reader to `https://codespaces.new/<owner>/<repo>`.
+- GitHub Pages cannot send custom headers, so the server's Content-Security-Policy and Referrer-Policy are added as `<meta>` tags. A browser test checks that an injected inline script is blocked.
+- The build deletes and recreates its output folder, so it refuses the repository, any folder above it, and `/`.
+
 ## Testing
 
 Both suites run in `.github/workflows/dashboard.yml` on every pull request that touches the dashboard, the tickets, `check.sh` or the incidents.

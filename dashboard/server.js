@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { SECTIONS, MISSIONS, byId } = require('./missions.js');
-const { STATIC, TICKETS } = require('./public-files.js');
+const { STATIC, TICKETS, publicMission } = require('./public-files.js');
 const { Runner } = require('./runner.js');
 const { Progress } = require('./progress.js');
 
@@ -146,12 +146,6 @@ function createServer({ root = DEFAULT_ROOT, watch = false, env = process.env, p
     userFinish(job);
   };
 
-  const publicMission = m => ({
-    id: m.id, section: m.section, kind: m.kind, title: m.title, from: m.from, priority: m.priority, tools: m.tools,
-    check: m.check ? { command: './scripts/check.sh ' + m.check } : null,
-    incident: m.incident ? { command: './' + m.incident.script, verb: m.incident.verb } : null,
-    available: files.has(m.ticket),
-  });
 
   function sendFile(req, res, rel) {
     const f = files.get(rel);
@@ -219,7 +213,7 @@ function createServer({ root = DEFAULT_ROOT, watch = false, env = process.env, p
     if (pathname === '/api/health') return json(req, res, 200, { ok: true, version: VERSION, mode: 'lab', busy: runner.busy });
     if (pathname === '/api/lab/status') return json(req, res, 200, await runner.labStatus({ fresh: new URL(req.url, 'http://localhost').searchParams.get('fresh') === '1' }));
     if (pathname === '/api/session') return json(req, res, 200, { token });
-    if (pathname === '/api/missions') return json(req, res, 200, { version: VERSION, sections: SECTIONS, missions: MISSIONS.map(publicMission) });
+    if (pathname === '/api/missions') return json(req, res, 200, { version: VERSION, sections: SECTIONS, missions: MISSIONS.map(m => publicMission(m, files.has(m.ticket))) });
     if (pathname === '/api/progress') return json(req, res, 200, progress.get());
     if (pathname === '/api/jobs/current') return json(req, res, 200, { job: runner.current() || runner.latest() });
 
