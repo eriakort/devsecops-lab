@@ -1,5 +1,5 @@
 // Dashboard UI. An adapter only: it asks the server for data and renders it.
-// Phase 2: checks can be run from the page. The server decides what actually runs.
+// The server decides what can run; this page only asks.
 (function () {
   'use strict';
 
@@ -8,14 +8,22 @@
   const STORE_KEY = 'lastSysadmin.devsecops.v1'; // the-last-sysadmin's naming, for an easy port later
   const PRIORITY_CLASS = { Critical: 'p1', High: 'p2', Normal: 'p3' };
   const KIND_LABEL = { ticket: 'Ticket', incident: 'Incident', capstone: 'Capstone' };
+  const CLUSTER = {
+    running: ['ok', 'Cluster running'],
+    absent: ['off', 'No cluster yet'],
+    'tools-missing': ['bad', 'kind is not installed'],
+    unknown: ['off', 'Cluster status unknown'],
+  };
   const POLL_MS = 1000;
   const $ = id => document.getElementById(id);
 
   let data = null; // { sections, missions }
   let progress = { checkable: 0, passing: 0, tickets: {} };
-  let job = null; // the running job, or the latest one
+  let lab = null; // { cluster, pods, checkedAt }
+  let job = null; // the running job, or the latest one (without its full output)
+  let out = { id: null, text: '' }; // output of `job`, built up piece by piece while it runs
   let token = null;
-  let current = null;
+  let page = null; // 'lab' or a mission
   let pollTimer = null;
   const tickets = new Map(); // id -> markdown
 
@@ -24,6 +32,7 @@
   function savePrefs(p) { try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (_) { /* ignore */ } }
   const prefs = loadPrefs();
 
+  // ---------- server ----------
   async function getJSON(url) {
     const res = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
     if (!res.ok) throw new Error(url + ' answered HTTP ' + res.status);
@@ -33,16 +42,20 @@
     if (!token || fresh) token = (await getJSON('/api/session')).token;
     return token;
   }
-  async function post(url) {
-    const go = async () => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lab-Token': await getToken(), Accept: 'application/json' }, body: '{}' });
+  async function post(url, body = {}) {
+    const go = async () => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lab-Token': await getToken(), Accept: 'application/json' }, body: JSON.stringify(body) });
     let res = await go();
     if (res.status === 403) { await getToken(true); res = await go(); } // the server restarted: new session token
-    const body = await res.json().catch(() => ({}));
-    return { status: res.status, body };
+    return { status: res.status, body: await res.json().catch(() => ({})) };
   }
+  async function loadLab() { try { lab = await getJSON('/api/lab/status'); } catch (_) { lab = null; } }
 
-  const running = () => job && job.state === 'running';
+  // ---------- small helpers ----------
+  const running = () => !!job && job.state === 'running';
   const status = id => progress.tickets[id] || null;
+  const isLab = j => j && (j.action === 'lab-up' || j.action === 'lab-reset');
+  const jobPage = j => (isLab(j) ? '#/lab' : '#/ticket/' + j.mission);
+  const elapsed = j => Math.max(0, Math.round(((j.endedAt ? Date.parse(j.endedAt) : Date.now()) - Date.parse(j.startedAt)) / 1000));
   const ago = iso => {
     if (!iso) return '';
     const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
@@ -51,93 +64,92 @@
     if (s < 86400) return Math.round(s / 3600) + ' h ago';
     return new Date(iso).toLocaleDateString();
   };
-  const elapsed = j => Math.max(0, Math.round(((j.endedAt ? Date.parse(j.endedAt) : Date.now()) - Date.parse(j.startedAt)) / 1000));
+  const copyBtn = command => `<button class="btn" type="button" data-copy="${esc(command)}">Copy</button>`;
+  const secs = j => `<span data-elapsed="${esc(j.id)}">${elapsed(j)}</span> s`;
+
+  // A start button, or why it cannot start right now.
+  function actionBtn(attrs, label, { mine = false } = {}) {
+    if (running() && mine) return `<button class="btn primary" type="button" disabled>Running… ${secs(job)}</button>`;
+    if (running()) return `<button class="btn primary" type="button" disabled title="One job at a time">Wait: ${esc(job.display)} is running</button>`;
+    return `<button class="btn primary" type="button" ${attrs}>${esc(label)}</button>`;
+  }
+
+  // State + live output of a job. The <pre> gets new output appended while the job runs.
+  function jobBox(j, title) {
+    let head;
+    if (j.state === 'running') head = `<span class="res-state run">Running</span> <span class="muted">${secs(j)}</span>`;
+    else if (j.state === 'done') head = `<span class="res-state pass">Finished</span> <span class="muted">${esc(ago(j.endedAt))} · took ${elapsed(j)} s</span>`;
+    else head = `<span class="res-state fail">${j.state === 'timeout' ? 'Timed out' : 'Failed'}</span> <span class="muted">${esc(j.error || '')}</span>`;
+    const text = out.id === j.id ? out.text : '';
+    return `<section class="box result"><span class="label">${esc(title)}</span>
+      <div class="res-head">${head}</div>
+      <details class="log" open><summary>Output${j.logTruncated ? ' (truncated)' : ''}</summary><pre data-log="${esc(j.id)}">${esc(text) || '<span class="muted">(no output yet)</span>'}</pre></details>
+    </section>`;
+  }
 
   // ---------- header ----------
   function renderHud() {
-    const busy = running() ? `<span class="mode busy">Running ${esc(job.display)}…</span>` : '';
+    const busy = running() ? `<a class="mode busy" href="${jobPage(job)}">Running ${esc(job.display)}…</a>` : '';
     $('hud').innerHTML = `${busy}<span class="score"><b>${progress.passing}</b> / ${progress.checkable} checks passing</span>`;
   }
 
-  // ---------- ticket list ----------
+  // ---------- list ----------
   function mark(m) {
-    if (running() && job.mission === m.id) return '<span class="st st-run" title="Check running">●</span>';
+    if (running() && job.mission === m.id) return '<span class="st st-run" title="Running">●</span>';
     const s = status(m.id);
     if (!s) return '';
     return s.ok ? '<span class="st st-pass" title="Check passed">✓</span>' : '<span class="st st-fail" title="Check failing">✗</span>';
   }
   function renderList() {
-    $('list').innerHTML = data.sections.map(s => {
+    const [cls, label] = CLUSTER[(lab && lab.cluster) || 'unknown'];
+    const labOn = page === 'lab';
+    const labMark = running() && isLab(job) ? '<span class="st st-run" title="Running">●</span>' : `<span class="dot ${cls}" title="${esc(label)}"></span>`;
+    let html = `<div class="lvl"><button class="mission lab${labOn ? ' on' : ''}" type="button" data-id="lab"${labOn ? ' aria-current="true"' : ''}>
+        <span class="num">⌂</span><span class="m-main"><span class="m-kind">Lab controls</span>${esc(label)}</span>${labMark}</button></div>`;
+    html += data.sections.map(s => {
       const ms = data.missions.filter(m => m.section === s.id);
       if (!ms.length) return '';
       const done = ms.filter(m => status(m.id) && status(m.id).ok).length;
       const checkable = ms.filter(m => m.check).length;
       return `<div class="lvl"><div class="lvl-head"><span class="eyebrow">${esc(s.title)}</span><span class="count">${checkable ? `${done}/${checkable}` : ms.length}</span></div>
         <div class="lvl-topic">${esc(s.intro)}</div>
-        ${ms.map(m => `<button class="mission${current && current.id === m.id ? ' on' : ''}" type="button" data-id="${esc(m.id)}"${current && current.id === m.id ? ' aria-current="true"' : ''}>
+        ${ms.map(m => { const on = page && page.id === m.id; return `<button class="mission${on ? ' on' : ''}" type="button" data-id="${esc(m.id)}"${on ? ' aria-current="true"' : ''}>
           <span class="num">${esc(m.id)}</span>
           <span class="m-main"><span class="m-kind">${esc(KIND_LABEL[m.kind] || m.kind)}${m.priority === 'Critical' ? ' · <span class="crit">Critical</span>' : ''}</span>${esc(m.title)}</span>
           ${mark(m)}
-        </button>`).join('')}
+        </button>`; }).join('')}
       </div>`;
     }).join('');
+    $('list').innerHTML = html;
   }
 
-  // ---------- one ticket ----------
-  const copyBtn = command => `<button class="btn" type="button" data-copy="${esc(command)}">Copy</button>`;
-
-  function checkBox(m) {
-    const mine = job && job.mission === m.id;
-    const otherBusy = running() && !mine;
-    let btn;
-    if (running() && mine) btn = `<button class="btn primary" type="button" disabled>Running… ${elapsed(job)} s</button>`;
-    else if (otherBusy) btn = `<button class="btn primary" type="button" disabled title="Only one check runs at a time">Wait: ${esc(job.display)} is running</button>`;
-    else btn = `<button class="btn primary" type="button" data-run="${esc(m.id)}">Run check</button>`;
-    return `<div class="box check"><span class="label">Check your work</span>
-      <div class="cmd"><code>${esc(m.check.command)}</code>${copyBtn(m.check.command)}</div>
-      <div class="run-row">${btn}<span class="hint">Runs the same check as the terminal command. Some take a few minutes.</span></div></div>`;
-  }
-
-  function resultsBox(m) {
-    const mine = job && job.mission === m.id ? job : null;
+  // ---------- a ticket ----------
+  function checkResults(m) {
     const s = status(m.id);
-    if (!mine && !s) return '';
-    let head, list = '', extra = '';
-    const results = (mine && mine.result && mine.result.results) || (s && s.results) || [];
-    if (mine && mine.state === 'running') {
-      head = `<span class="res-state run">Running</span> <span class="muted">${elapsed(mine)} s</span>`;
-    } else if (mine && mine.state !== 'done') {
-      head = `<span class="res-state fail">${mine.state === 'timeout' ? 'Timed out' : 'Did not finish'}</span> <span class="muted">${esc(mine.error || '')}</span>`;
-    } else {
-      const r = (mine && mine.result) || s;
-      const at = (mine && mine.endedAt) || (s && s.at);
-      head = r.ok ? `<span class="res-state pass">All checks passed</span>` : `<span class="res-state fail">${r.failed} failing</span>`;
-      head += ` <span class="muted">${esc(ago(at))}</span>`;
-    }
-    if (results.length && !(mine && mine.state === 'running')) {
-      list = `<ul class="results">${results.map(r => `<li class="r-${r.status.toLowerCase()}"><span class="r-mark">${r.status === 'PASS' ? '✓' : r.status === 'FAIL' ? '✗' : '!'}</span>${esc(r.label)}</li>`).join('')}</ul>`;
-    }
-    if (mine && mine.log) {
-      const lines = mine.log.split('\n');
-      const tail = mine.state === 'running' ? lines.slice(-40).join('\n') : mine.log;
-      extra = `<details class="log"${mine.state === 'running' || mine.state !== 'done' ? ' open' : ''}><summary>Output${mine.logTruncated ? ' (truncated)' : ''}</summary><pre>${esc(tail)}</pre></details>`;
-    }
-    return `<section class="box result" aria-live="polite"><span class="label">Last result</span><div class="res-head">${head}</div>${list}${extra}</section>`;
+    const mine = job && job.mission === m.id && job.action === 'check' ? job : null;
+    if (mine && mine.state === 'running') return jobBox(mine, 'Check');
+    if (mine && mine.state !== 'done') return jobBox(mine, 'Check');
+    const r = (mine && mine.result) || s;
+    if (!r) return '';
+    const at = (mine && mine.endedAt) || (s && s.at);
+    const head = (r.ok ? '<span class="res-state pass">All checks passed</span>' : `<span class="res-state fail">${r.failed} failing</span>`) + ` <span class="muted">${esc(ago(at))}</span>`;
+    const list = (r.results || []).length ? `<ul class="results">${r.results.map(x => `<li class="r-${x.status.toLowerCase()}"><span class="r-mark">${x.status === 'PASS' ? '✓' : x.status === 'FAIL' ? '✗' : '!'}</span>${esc(x.label)}</li>`).join('')}</ul>` : '';
+    const log = mine && out.id === mine.id && out.text ? `<details class="log"><summary>Output</summary><pre data-log="${esc(mine.id)}">${esc(out.text)}</pre></details>` : '';
+    return `<section class="box result"><span class="label">Last check</span><div class="res-head">${head}</div>${list}${log}</section>`;
   }
 
-  function renderBrief(m, markdown) {
+  function renderTicket(m, markdown) {
     const section = data.sections.find(s => s.id === m.section);
     const t = MD.splitTicket(markdown);
     const boxes = [];
     if (m.incident) boxes.push(`<div class="box incident"><span class="label">${esc(m.incident.verb)}</span>
       <div class="cmd"><code>${esc(m.incident.command)}</code>${copyBtn(m.incident.command)}</div>
-      <p class="hint">Run it in the terminal before you start.</p></div>`);
-    if (m.check) boxes.push(checkBox(m));
-    const openLog = $('brief').querySelector('details.log');
-    const keepScroll = $('brief').querySelector('.view');
-    const scroll = keepScroll && current && keepScroll.dataset.id === m.id ? keepScroll.scrollTop : 0;
-    $('brief').innerHTML = `<div class="view" data-id="${esc(m.id)}"><div class="inner">
-      <div class="eyebrow">${esc(section ? section.title : '')} · ${esc(KIND_LABEL[m.kind] || 'Ticket')} ${esc(m.id)}</div>
+      <div class="run-row">${actionBtn(`data-start="incident" data-id="${esc(m.id)}"`, m.incident.verb, { mine: job && job.mission === m.id && job.action === 'incident' })}<span class="hint">Do this before you start the ticket.</span></div></div>`);
+    if (m.check) boxes.push(`<div class="box check"><span class="label">Check your work</span>
+      <div class="cmd"><code>${esc(m.check.command)}</code>${copyBtn(m.check.command)}</div>
+      <div class="run-row">${actionBtn(`data-start="check" data-id="${esc(m.id)}"`, 'Run check', { mine: job && job.mission === m.id && job.action === 'check' })}<span class="hint">The same check as the terminal command. Some take a few minutes.</span></div></div>`);
+    const sim = job && job.mission === m.id && job.action === 'incident' ? jobBox(job, m.incident.verb) : '';
+    return `<div class="eyebrow">${esc(section ? section.title : '')} · ${esc(KIND_LABEL[m.kind] || 'Ticket')} ${esc(m.id)}</div>
       <h1>${esc(m.title)}</h1>
       <div class="tk-line">
         ${m.from ? `<span>From <b>${esc(m.from)}</b></span>` : ''}
@@ -145,55 +157,132 @@
         ${m.tools.map(x => `<span class="pill tool">${esc(x)}</span>`).join('')}
       </div>
       ${boxes.length ? `<div class="cmds">${boxes.join('')}</div>` : ''}
-      ${m.check ? resultsBox(m) : ''}
-      <article class="md">${MD.render(t.body)}</article>
-    </div></div>`;
-    // Re-rendering during a run must not jump the page or close what the reader opened.
-    const view = $('brief').querySelector('.view');
-    if (scroll) view.scrollTop = scroll;
-    const log = $('brief').querySelector('details.log');
-    if (log && openLog && openLog.open) log.open = true;
-    if (log && log.open) { const pre = log.querySelector('pre'); pre.scrollTop = pre.scrollHeight; }
+      ${sim}${m.check ? checkResults(m) : ''}
+      <article class="md">${MD.render(t.body)}</article>`;
   }
+
+  // ---------- the lab page ----------
+  function renderLab() {
+    const [cls, label] = CLUSTER[(lab && lab.cluster) || 'unknown'];
+    const pods = lab && lab.pods ? `${lab.pods.total} pods${lab.pods.notReady ? `, <b class="warn">${lab.pods.notReady} not ready</b>` : ', all ready'}` : '';
+    const labJob = isLab(job) ? job : null;
+    const exists = lab && lab.cluster === 'running';
+    return `<div class="eyebrow">Lab controls</div>
+      <h1>The lab</h1>
+      <div class="tk-line"><span class="dot ${cls}"></span><span>${esc(label)}</span>${pods ? `<span>· ${pods}</span>` : ''}
+        <span class="muted">· checked ${esc(ago(lab && lab.checkedAt))}</span><button class="btn" type="button" data-refresh>Refresh</button></div>
+      <div class="cmds">
+        <div class="box check"><span class="label">${exists ? 'Rebuild and redeploy' : 'Start the lab'}</span>
+          <div class="cmd"><code>./scripts/lab-up.sh</code>${copyBtn('./scripts/lab-up.sh')}</div>
+          <div class="run-row">${actionBtn('data-start="lab-up"', exists ? 'Rebuild & redeploy' : 'Start the lab', { mine: labJob && labJob.action === 'lab-up' })}
+          <span class="hint">Creates the cluster if needed, builds the ShopFast image and applies <code>k8s/</code>. The first time takes a few minutes.</span></div></div>
+        <div class="box incident"><span class="label">Reset the lab</span>
+          <div class="cmd"><code>./scripts/lab-reset.sh</code>${copyBtn('./scripts/lab-reset.sh')}</div>
+          <p class="hint">Deletes the whole cluster: everything running in it is gone. Your files are kept. Type <b>reset</b> to confirm.</p>
+          <div class="run-row"><label class="sr" for="resetConfirm">Type reset to confirm</label>
+            <input id="resetConfirm" class="confirm" type="text" autocomplete="off" spellcheck="false" placeholder="reset">
+            ${running() ? actionBtn('', '', { mine: labJob && labJob.action === 'lab-reset' }) : '<button class="btn danger" type="button" data-start="lab-reset" disabled>Delete the cluster</button>'}</div></div>
+      </div>
+      ${labJob ? jobBox(labJob, labJob.action === 'lab-up' ? 'Start the lab' : 'Reset the lab') : ''}
+      <p class="muted small">Tip: <code>kubectl get pods -A</code> in the terminal shows the same pods.</p>`;
+  }
+
+  // ---------- page rendering ----------
+  function renderPage() {
+    const brief = $('brief');
+    // Keep what the reader was doing: scroll position, typed confirmation, focus.
+    const oldView = brief.querySelector('.view');
+    const sameView = oldView && oldView.dataset.page === pageKey();
+    const scroll = sameView ? oldView.scrollTop : 0;
+    const typed = sameView && $('resetConfirm') ? $('resetConfirm').value : '';
+    const hadFocus = sameView && document.activeElement && document.activeElement.id === 'resetConfirm';
+
+    let inner;
+    if (page === 'lab') inner = renderLab();
+    else if (!tickets.has(page.id)) inner = '<p class="muted">Loading…</p>';
+    else inner = renderTicket(page, tickets.get(page.id));
+    brief.innerHTML = `<div class="view" data-page="${esc(pageKey())}"><div class="inner">${inner}</div></div>`;
+
+    const view = brief.querySelector('.view');
+    if (scroll) view.scrollTop = scroll;
+    if ($('resetConfirm')) {
+      $('resetConfirm').value = typed;
+      syncReset();
+      if (hadFocus) $('resetConfirm').focus();
+    }
+    brief.querySelectorAll('pre[data-log]').forEach(pre => { pre.scrollTop = pre.scrollHeight; });
+  }
+  const pageKey = () => (page === 'lab' ? 'lab' : page ? page.id : '');
 
   function refresh() {
     renderHud();
     if (!data) return;
     renderList();
-    if (current && tickets.has(current.id)) renderBrief(current, tickets.get(current.id));
+    if (page) renderPage();
   }
 
-  async function show(id, { focus = false } = {}) {
-    const m = data.missions.find(x => x.id === id) || data.missions[0];
-    current = m;
-    renderList();
-    prefs.last = m.id;
-    savePrefs(prefs);
-    if (location.hash !== '#/ticket/' + m.id) history.replaceState(null, '', '#/ticket/' + m.id);
-    document.title = `${m.id} · ${m.title} · DevSecOps Lab`;
-    try {
-      if (!tickets.has(m.id)) tickets.set(m.id, (await getJSON(`/api/missions/${encodeURIComponent(m.id)}/ticket`)).markdown);
-      if (current !== m) return; // another ticket was picked while this one loaded
-      renderBrief(m, tickets.get(m.id));
-    } catch (e) {
-      $('brief').innerHTML = `<div class="view"><div class="error">Could not load ticket ${esc(m.id)}: ${esc(e.message)}</div></div>`;
+  // While a job runs: append new output and tick the timers, without re-rendering the page.
+  function liveUpdate(added) {
+    document.querySelectorAll(`[data-elapsed="${CSS.escape(job.id)}"]`).forEach(el => { el.textContent = String(elapsed(job)); });
+    if (!added) return;
+    document.querySelectorAll(`pre[data-log="${CSS.escape(job.id)}"]`).forEach(pre => {
+      const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+      if (pre.firstElementChild) pre.textContent = ''; // "(no output yet)"
+      pre.appendChild(document.createTextNode(added));
+      if (atBottom) pre.scrollTop = pre.scrollHeight;
+    });
+  }
+
+  async function show(target, { focus = false } = {}) {
+    if (target === 'lab') {
+      page = 'lab';
+      if (location.hash !== '#/lab') history.replaceState(null, '', '#/lab');
+      document.title = 'Lab controls · DevSecOps Lab';
+      refresh();
+      loadLab().then(refresh);
+    } else {
+      const m = data.missions.find(x => x.id === target) || data.missions[0];
+      page = m;
+      if (location.hash !== '#/ticket/' + m.id) history.replaceState(null, '', '#/ticket/' + m.id);
+      document.title = `${m.id} · ${m.title} · DevSecOps Lab`;
+      refresh();
+      try {
+        if (!tickets.has(m.id)) tickets.set(m.id, (await getJSON(`/api/missions/${encodeURIComponent(m.id)}/ticket`)).markdown);
+        if (page === m) renderPage();
+      } catch (e) {
+        $('brief').innerHTML = `<div class="view"><div class="error">Could not load ticket ${esc(m.id)}: ${esc(e.message)}</div></div>`;
+      }
     }
+    prefs.last = target === 'lab' ? 'lab' : page.id;
+    savePrefs(prefs);
     if (focus) $('brief').focus();
   }
 
-  // ---------- running a check ----------
-  async function runCheck(id) {
+  // ---------- starting and following jobs ----------
+  const START = {
+    check: id => `/api/missions/${encodeURIComponent(id)}/check`,
+    incident: id => `/api/missions/${encodeURIComponent(id)}/incident`,
+    'lab-up': () => '/api/lab/up',
+    'lab-reset': () => '/api/lab/reset',
+  };
+
+  async function start(action, id) {
+    const body = action === 'lab-reset' ? { confirm: ($('resetConfirm') && $('resetConfirm').value.trim()) || '' } : {};
     let r;
-    try { r = await post(`/api/missions/${encodeURIComponent(id)}/check`); }
-    catch (e) { return notice(`Could not reach the dashboard server: ${e.message}`); }
-    if (r.status === 202 || r.status === 409) {
-      job = r.body.job || job;
-      if (r.status === 409) notice('Another check is already running. Try again when it has finished.');
-      refresh();
-      poll();
-      return;
+    try { r = await post(START[action](id), body); }
+    catch (e) { notice(`Could not reach the dashboard server: ${e.message}`); return refresh(); }
+    if (r.status === 202) {
+      job = r.body.job;
+      out = { id: job.id, text: '' };
+      if (action === 'lab-reset' && $('resetConfirm')) $('resetConfirm').value = '';
+    } else if (r.status === 409) {
+      if (r.body.job) job = r.body.job;
+      notice('Another job is already running. Try again when it has finished.');
+    } else {
+      notice(r.body.error || `The server answered HTTP ${r.status}.`);
     }
-    notice(r.body.error || `The server answered HTTP ${r.status}.`);
+    refresh();
+    poll();
   }
 
   function notice(msg) {
@@ -206,24 +295,35 @@
 
   async function poll() {
     clearTimeout(pollTimer);
-    if (!job || job.state !== 'running') return;
+    if (!running()) return;
     try {
-      const j = (await getJSON(`/api/jobs/${encodeURIComponent(job.id)}`)).job;
+      if (out.id !== job.id) out = { id: job.id, text: '' };
+      const j = (await getJSON(`/api/jobs/${encodeURIComponent(job.id)}?since=${out.text.length}`)).job;
+      const added = j.logOffset === out.text.length ? j.log : null;
+      if (added === null) out.text = ''; // out of step (should not happen): fetch everything next time
+      else out.text += added;
       const finished = j.state !== 'running';
       job = j;
-      if (finished) progress = await getJSON('/api/progress');
-      refresh();
-      if (finished) return;
+      if (finished) {
+        [progress] = await Promise.all([getJSON('/api/progress'), loadLab()]);
+        refresh();
+        return;
+      }
+      liveUpdate(added);
     } catch (_) { /* server restarting: keep trying */ }
     pollTimer = setTimeout(poll, POLL_MS);
   }
 
   // ---------- events ----------
+  function syncReset() {
+    const btn = document.querySelector('button[data-start="lab-reset"]');
+    if (btn) btn.disabled = $('resetConfirm').value.trim() !== 'reset';
+  }
   $('list').addEventListener('click', e => {
     const b = e.target.closest('.mission');
     if (b) show(b.dataset.id, { focus: true });
   });
-  // Up/Down move between tickets in the list.
+  // Up/Down move between entries in the list.
   $('list').addEventListener('keydown', e => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const all = [...$('list').querySelectorAll('.mission')];
@@ -232,9 +332,14 @@
     e.preventDefault();
     all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
   });
+  $('brief').addEventListener('input', e => { if (e.target.id === 'resetConfirm') syncReset(); });
+  $('brief').addEventListener('keydown', e => {
+    if (e.target.id === 'resetConfirm' && e.key === 'Enter' && e.target.value.trim() === 'reset' && !running()) start('lab-reset');
+  });
   $('brief').addEventListener('click', async e => {
-    const run = e.target.closest('button[data-run]');
-    if (run) { run.disabled = true; return runCheck(run.dataset.run); }
+    const s = e.target.closest('button[data-start]');
+    if (s) { s.disabled = true; return start(s.dataset.start, s.dataset.id); }
+    if (e.target.closest('button[data-refresh]')) { lab = null; await loadLab(); return refresh(); }
     const b = e.target.closest('button[data-copy]');
     if (!b) return;
     try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
@@ -247,8 +352,9 @@
     setTimeout(() => { b.textContent = 'Copy'; }, 1500);
   });
   window.addEventListener('hashchange', () => {
+    if (location.hash === '#/lab') { if (page !== 'lab') show('lab'); return; }
     const m = location.hash.match(/^#\/ticket\/(\d{2})$/);
-    if (m && (!current || current.id !== m[1])) show(m[1]);
+    if (m && (!page || page === 'lab' || page.id !== m[1])) show(m[1]);
   });
 
   // ---------- start ----------
@@ -260,9 +366,12 @@
       $('brief').innerHTML = '';
       return;
     }
+    if (job) out = { id: job.id, text: job.log || '' };
+    await loadLab();
     renderHud();
-    const fromHash = location.hash.match(/^#\/ticket\/(\d{2})$/);
-    await show((fromHash && fromHash[1]) || prefs.last || data.missions[0].id);
-    poll(); // a check started before this page loaded keeps updating here
+    const h = location.hash;
+    const fromHash = h === '#/lab' ? 'lab' : (h.match(/^#\/ticket\/(\d{2})$/) || [])[1];
+    await show(fromHash || prefs.last || data.missions[0].id);
+    poll(); // a job started before this page loaded keeps updating here
   })();
 })();

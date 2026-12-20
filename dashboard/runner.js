@@ -2,37 +2,59 @@
 //
 // Rules (see dashboard/README.md, "Security rules"):
 // - the complete list of runnable actions is planFor() below; anything else is refused
-// - the mission id is looked up in missions.js; nothing from the request reaches argv as-is
-// - processes start WITHOUT a shell (spawn with an argument list), so ; | $( ) mean nothing
-// - one job at a time: checks share one cluster and one Docker daemon
+// - a mission id is looked up in missions.js; nothing from the request reaches argv as-is
+// - processes start WITHOUT a shell (spawn/execFile with an argument list)
+// - one job at a time: everything shares one cluster and one Docker daemon
 // - every job has a timeout; on timeout the whole process group is killed (kubectl, docker...)
 // - output kept in memory is capped
+// - the lab status line uses a second fixed list (PROBES): read-only commands, short timeout
 'use strict';
 
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const crypto = require('crypto');
 const { byId } = require('./missions.js');
 
-const LOG_LIMIT = 256 * 1024; // bytes of output kept per job
-const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000; // ticket 04 builds and scans an image; 09 starts probe pods
+const LOG_LIMIT = 256 * 1024; // characters of output kept per job
 const KEEP_JOBS = 20;
 const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
+const MIN = 60 * 1000;
 
-// Everything the dashboard can run. Phase 3 adds incidents and lab controls HERE, nowhere else.
+// Everything the dashboard can run.
 function planFor(action, missionId) {
-  const m = byId(String(missionId));
-  if (action === 'check' && m && m.check) {
-    return { mission: m.id, command: 'bash', args: ['scripts/check.sh', m.check, '--json'], display: `./scripts/check.sh ${m.check}` };
+  const m = missionId == null ? null : byId(String(missionId));
+  switch (action) {
+    case 'check': // a ticket's automated check (ticket 04 builds an image; 09 starts probe pods)
+      if (!m || !m.check) return null;
+      return { action, mission: m.id, command: 'bash', args: ['scripts/check.sh', m.check, '--json'], display: `./scripts/check.sh ${m.check}`, timeoutMs: 15 * MIN };
+    case 'incident': // a ticket's simulation script
+      if (!m || !m.incident) return null;
+      return { action, mission: m.id, command: 'bash', args: [m.incident.script], display: `./${m.incident.script}`, timeoutMs: 5 * MIN };
+    case 'lab-up': // creating the cluster and building the image can take several minutes
+      if (missionId != null) return null;
+      return { action, mission: null, command: 'bash', args: ['scripts/lab-up.sh'], display: './scripts/lab-up.sh', timeoutMs: 30 * MIN };
+    case 'lab-reset':
+      if (missionId != null) return null;
+      return { action, mission: null, command: 'bash', args: ['scripts/lab-reset.sh'], display: './scripts/lab-reset.sh', timeoutMs: 10 * MIN };
+    default:
+      return null;
   }
-  return null;
 }
 
+// Read-only commands for the lab status line. Fixed argv, short timeout.
+const PROBES = {
+  clusters: ['kind', ['get', 'clusters']],
+  pods: ['kubectl', ['--context', 'kind-lab', 'get', 'pods', '-A', '--no-headers', '--request-timeout=4s']],
+};
+const STATUS_TTL_MS = 4000;
+
 class Runner {
-  constructor({ root, timeoutMs = DEFAULT_TIMEOUT_MS, spawnImpl = spawn, killImpl = process.kill, onFinish = () => {}, env = process.env } = {}) {
+  // timeoutMs: one timeout for every action (tests); otherwise each action's own from planFor().
+  constructor({ root, timeoutMs = null, spawnImpl = spawn, execFileImpl = execFile, killImpl = process.kill, onFinish = () => {}, env = process.env } = {}) {
     if (!root) throw new Error('Runner needs the repository root');
-    Object.assign(this, { root, timeoutMs, spawnImpl, killImpl, onFinish, env });
+    Object.assign(this, { root, timeoutMs, spawnImpl, execFileImpl, killImpl, onFinish, env });
     this.jobs = new Map(); // id -> job (newest last)
     this.active = null;
+    this.statusCache = null;
   }
 
   get busy() { return this.active !== null; }
@@ -42,6 +64,7 @@ class Runner {
     const plan = planFor(action, missionId);
     if (!plan) return { error: 'not-allowed' };
     if (this.active) return { error: 'busy', job: this.view(this.active) };
+    const timeoutMs = this.timeoutMs || plan.timeoutMs;
 
     const job = {
       id: crypto.randomUUID(), action, mission: plan.mission, display: plan.display,
@@ -52,6 +75,7 @@ class Runner {
     this.jobs.set(job.id, job);
     while (this.jobs.size > KEEP_JOBS) this.jobs.delete(this.jobs.keys().next().value);
     this.active = job;
+    this.statusCache = null; // the lab may be about to change
 
     let child;
     try {
@@ -68,17 +92,21 @@ class Runner {
     }
     job.pid = child.pid;
 
-    child.stdout.on('data', d => { if (job.stdout.length < LOG_LIMIT) job.stdout += d.toString('utf8'); });
+    // A check's stdout is its JSON result; for every other job stdout is part of the output.
+    child.stdout.on('data', d => {
+      if (action === 'check') { if (job.stdout.length < LOG_LIMIT) job.stdout += d.toString('utf8'); }
+      else this.append(job, d.toString('utf8'));
+    });
     child.stderr.on('data', d => this.append(job, d.toString('utf8')));
     child.on('error', e => this.finish(job, { error: 'could not start: ' + e.message }));
     child.on('close', (code, signal) => this.finish(job, { code, signal }));
 
     job.timer = setTimeout(() => {
       job.timedOut = true;
-      this.append(job, `\n[dashboard] stopped after ${Math.round(this.timeoutMs / 1000)} s (timeout)\n`);
+      this.append(job, `\n[dashboard] stopped after ${Math.round(timeoutMs / 1000)} s (timeout)\n`);
       this.killGroup(job, 'SIGTERM');
       job.killTimer = setTimeout(() => this.killGroup(job, 'SIGKILL'), 5000);
-    }, this.timeoutMs);
+    }, timeoutMs);
     if (job.timer.unref) job.timer.unref();
 
     return { job: this.view(job) };
@@ -105,26 +133,66 @@ class Runner {
     job.exitCode = code;
     job.signal = signal;
     job.endedAt = new Date().toISOString();
-    job.result = parseResult(job.stdout, job.mission);
+    if (job.action === 'check') job.result = parseResult(job.stdout, job.mission);
+    const exit = code === null ? signal : code;
     if (error) { job.state = 'error'; job.error = error; }
-    else if (job.timedOut) { job.state = 'timeout'; job.error = 'The check took too long and was stopped.'; }
-    else if (job.result) job.state = 'done';
-    else { job.state = 'error'; job.error = `The check ended without a result (exit ${code === null ? signal : code}). See the output.`; }
+    else if (job.timedOut) { job.state = 'timeout'; job.error = 'It took too long and was stopped.'; }
+    else if (job.action === 'check') {
+      if (job.result) job.state = 'done';
+      else { job.state = 'error'; job.error = `The check ended without a result (exit ${exit}). See the output.`; }
+    } else if (code === 0) job.state = 'done';
+    else { job.state = 'failed'; job.error = `Ended with exit status ${exit}. See the output.`; }
     if (this.active === job) this.active = null;
+    this.statusCache = null;
     try { this.onFinish(this.view(job)); } catch (e) { console.error('onFinish failed:', e); }
   }
 
-  get(id) { const j = this.jobs.get(String(id)); return j ? this.view(j) : null; }
+  get(id, since) { const j = this.jobs.get(String(id)); return j ? this.view(j, since) : null; }
   latest() { const all = [...this.jobs.values()]; return all.length ? this.view(all[all.length - 1]) : null; }
   current() { return this.active ? this.view(this.active) : null; }
 
-  // What leaves the server: no pid, no timers, no raw stdout.
-  view(j) {
+  // What leaves the server: no pid, no timers, no raw stdout. With `since`, only the output
+  // after that many characters, so live output does not resend everything every second.
+  view(j, since) {
+    const from = Number.isInteger(since) && since >= 0 && since <= j.log.length ? since : 0;
     return {
       id: j.id, action: j.action, mission: j.mission, display: j.display, state: j.state,
       startedAt: j.startedAt, endedAt: j.endedAt, exitCode: j.exitCode, error: j.error,
-      result: j.result, log: j.log, logTruncated: j.logTruncated,
+      result: j.result, log: j.log.slice(from), logOffset: from, logLength: j.log.length, logTruncated: j.logTruncated,
     };
+  }
+
+  // ---------- lab status (read-only probes) ----------
+  probe(name) {
+    const [cmd, args] = PROBES[name];
+    return new Promise(resolve => {
+      try {
+        this.execFileImpl(cmd, args, { cwd: this.root, shell: false, timeout: 6000, maxBuffer: 1024 * 1024, env: this.env }, (err, stdout) => {
+          if (err && err.code === 'ENOENT') return resolve({ missing: true });
+          resolve({ ok: !err, stdout: String(stdout || '') });
+        });
+      } catch (_) { resolve({ ok: false, stdout: '' }); }
+    });
+  }
+
+  // cluster: 'running' | 'absent' | 'tools-missing' | 'unknown'; pods counted when running.
+  async labStatus() {
+    if (this.statusCache && Date.now() - this.statusCache.time < STATUS_TTL_MS) return this.statusCache.value;
+    const value = { cluster: 'unknown', pods: null, checkedAt: new Date().toISOString() };
+    const c = await this.probe('clusters');
+    if (c.missing) value.cluster = 'tools-missing';
+    else if (c.ok) value.cluster = c.stdout.split('\n').map(s => s.trim()).includes('lab') ? 'running' : 'absent';
+    if (value.cluster === 'running') {
+      const p = await this.probe('pods');
+      if (p.ok) {
+        // NAMESPACE NAME READY STATUS ... ; ready = Completed, or Running with every container ready
+        const rows = p.stdout.split('\n').map(l => l.trim().split(/\s+/)).filter(r => r.length >= 4);
+        const notReady = rows.filter(r => !(r[3] === 'Completed' || (r[3] === 'Running' && /^(\d+)\/\1$/.test(r[2]))));
+        value.pods = { total: rows.length, notReady: notReady.length };
+      }
+    }
+    this.statusCache = { time: Date.now(), value };
+    return value;
   }
 }
 
@@ -142,4 +210,4 @@ function parseResult(stdout, mission) {
   return { ticket: d.ticket, title: String(d.title || ''), ok: d.ok, failed: Number(d.failed) || 0, results };
 }
 
-module.exports = { Runner, planFor, parseResult };
+module.exports = { Runner, planFor, parseResult, PROBES };
