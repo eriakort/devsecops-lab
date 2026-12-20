@@ -6,10 +6,20 @@
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": { "minikube": "none" },
-    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" }
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" },
+    // Node runs the lab dashboard (dashboard/server.js). No npm packages are installed.
+    "ghcr.io/devcontainers/features/node:1": { "version": "26" }
   },
   "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  // The dashboard listens on 127.0.0.1:4173. Codespaces forwards it privately (only you can
+  // open it) and shows it in the editor's preview panel. Never make this port public.
+  "forwardPorts": [4173],
+  "portsAttributes": {
+    "4173": { "label": "Lab dashboard", "onAutoForward": "openPreview" }
+  },
   "postCreateCommand": "bash .devcontainer/post-create.sh",
+  // Runs on every start of the codespace (postCreateCommand runs only once).
+  "postStartCommand": "bash scripts/dashboard.sh start",
   "customizations": {
     "vscode": {
       "extensions": ["ms-kubernetes-tools.vscode-kubernetes-tools", "ms-python.python"]
