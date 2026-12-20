@@ -34,7 +34,9 @@ jobs:
           gitleaks git . --no-banner --log-opts="--all" ; echo "gitleaks-history rc=$?"
           echo "### APPLY SOLUTIONS"
           cp -r solutions/files/. .
-          kubectl create -f https://github.com/kyverno/kyverno/releases/download/v1.19.2/install.yaml >/dev/null; echo "kyverno install rc=$?"
+          curl -fsSL -o "$RUNNER_TEMP/kyverno.yaml" https://github.com/kyverno/kyverno/releases/download/v1.19.2/install.yaml
+          echo "4f785937dc7fe49a0731108b15def1538923c73d9236255bc69d94d498037969  $RUNNER_TEMP/kyverno.yaml" | sha256sum -c - && \
+            kubectl create -f "$RUNNER_TEMP/kyverno.yaml" >/dev/null; echo "kyverno install rc=$?"
           kubectl -n kyverno rollout status deploy/kyverno-admission-controller --timeout=300s
           kubectl delete clusterrolebinding shopfast-admin
           kubectl -n shopfast delete deploy shopfast payments

@@ -10,9 +10,15 @@ on:
 permissions:
   contents: read
 
+# Tool versions AND their SHA-256 hashes are pinned here, in the repo. Checking a
+# download against the release's own checksums.txt doesn't help if the release itself
+# is malicious (the attacker publishes a matching checksums.txt). See ticket 06.
 env:
   GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
   TRIVY_VERSION: "0.75.0"
+  TRIVY_SHA256: "c6e65abddb348e25f10549df887045629cf28cc72453cd1c63acb717316b3f3f"
+  SEMGREP_VERSION: "1.190.0"
 
 jobs:
   secrets:
@@ -22,15 +28,33 @@ jobs:
       # A tag can be moved by an attacker; a SHA cannot. See the Trivy incident in ticket 06.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 0 # full history, so old commits are scanned too
-      - name: Install gitleaks (checksum verified)
+          fetch-depth: 0 # full history, so the commits in this push / PR can be scanned
+      - name: Install gitleaks (hash pinned)
         run: |
           curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
-          sha256sum -c --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          echo "${GITLEAKS_SHA256}  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sha256sum -c -
           tar xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
       - name: Scan current files for secrets
         run: ./gitleaks dir app --no-banner --exit-code 1
+      # The current-files scan misses a secret that was added in one commit and
+      # "removed" in the next (ticket 02). So also scan every NEW commit.
+      # Why not the whole history? Old commits still contain the secrets from before
+      # ticket 01, so a full-history scan would fail forever. Those secrets were
+      # rotated (ticket 01); what the gate must stop is NEW ones.
+      - name: Scan new commits for secrets
+        env:
+          # PR: the base branch commit. Push: the commit main pointed to before the push.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            # First push to a new repo, or a force-push that removed the old commit
+            echo "::warning::No usable base commit; scanning only the latest commit."
+            BASE_SHA="${GITHUB_SHA}~1"
+            git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || BASE_SHA=""
+          fi
+          if [ -n "$BASE_SHA" ]; then range="${BASE_SHA}..${GITHUB_SHA}"; else range="${GITHUB_SHA}"; fi
+          echo "Scanning commits in ${range}"
+          ./gitleaks git . --no-banner --exit-code 1 --log-opts="${range}"
 
   code:
     runs-on: ubuntu-latest
@@ -45,18 +69,17 @@ jobs:
           cd app && python -m pytest -q
       - name: Static analysis (semgrep)
         run: |
-          pip install semgrep
+          pip install "semgrep==${SEMGREP_VERSION}"
           semgrep scan --config p/python --config p/flask --error app/
 
   image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - name: Install trivy (checksum verified)
+      - name: Install trivy (hash pinned)
         run: |
           curl -fsSLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          curl -fsSLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt"
-          sha256sum -c --ignore-missing "trivy_${TRIVY_VERSION}_checksums.txt"
+          echo "${TRIVY_SHA256}  trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" | sha256sum -c -
           tar xzf "trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" trivy
       - name: Scan dependencies
         run: ./trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 app/requirements.txt

@@ -62,7 +62,10 @@ def ping():
     if not valid_host(host):
         return jsonify(error="invalid host"), 400
     # Argument list + no shell: host can never be interpreted as a command
-    out = subprocess.run(["ping", "-c", "1", "--", host], capture_output=True, text=True, timeout=5)
+    try:
+        out = subprocess.run(["ping", "-c", "1", "--", host], capture_output=True, text=True, timeout=5)
+    except subprocess.TimeoutExpired:
+        return jsonify(error="ping timed out"), 504
     return jsonify(output=out.stdout + out.stderr)
 
 
