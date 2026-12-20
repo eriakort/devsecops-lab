@@ -1,6 +1,8 @@
 {
   "name": "DevSecOps Lab",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  // Pinned to Ubuntu 24.04 (noble). The floating ':ubuntu' tag moved to 26.04 (resolute),
+  // where docker-in-docker:2 cannot install Moby and the codespace fails to build.
+  "image": "mcr.microsoft.com/devcontainers/base:3-noble",
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": { "minikube": "none" },
