@@ -51,6 +51,17 @@ function trustedHosts(env, port) {
   if (env.CODESPACE_NAME && env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) {
     names.add(`${env.CODESPACE_NAME}-${port}.${env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`.toLowerCase());
   }
+  if (env.APP_URL) {
+    try {
+      const host = new URL(env.APP_URL).hostname.toLowerCase();
+      if (host) {
+        names.add(host);
+        if (host.startsWith('ais-dev-')) names.add('ais-pre-' + host.slice('ais-dev-'.length));
+        if (host.startsWith('ais-pre-')) names.add('ais-dev-' + host.slice('ais-pre-'.length));
+      }
+    } catch (_) { /* ignore malformed APP_URL */ }
+  }
+  for (const h of String(env.NG_ALLOWED_HOSTS || '').split(',')) if (h.trim()) names.add(h.trim().toLowerCase());
   for (const h of String(env.DASHBOARD_ALLOWED_HOSTS || '').split(',')) if (h.trim()) names.add(h.trim().toLowerCase());
   return names;
 }

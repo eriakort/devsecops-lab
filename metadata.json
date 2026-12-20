@@ -1,0 +1,5 @@
+{
+  "name": "DevSecOps Lab · ShopFast",
+  "description": "Interactive DevSecOps practice lab dashboard for ShopFast covering secrets, dependencies, containers, SAST, CI/CD, Kubernetes hardening, RBAC, network policies, policy as code, and runtime incident response.",
+  "requestFramePermissions": []
+}
