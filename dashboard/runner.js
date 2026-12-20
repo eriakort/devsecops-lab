@@ -45,7 +45,8 @@ const PROBES = {
   clusters: ['kind', ['get', 'clusters']],
   pods: ['kubectl', ['--context', 'kind-lab', 'get', 'pods', '-A', '--no-headers', '--request-timeout=4s']],
 };
-const STATUS_TTL_MS = 4000;
+const STATUS_TTL_MS = 4000; // normal cache; an explicit refresh may ask for a result at most 1 s old
+const FRESH_TTL_MS = 1000;
 
 class Runner {
   // timeoutMs: one timeout for every action (tests); otherwise each action's own from planFor().
@@ -176,8 +177,10 @@ class Runner {
   }
 
   // cluster: 'running' | 'absent' | 'tools-missing' | 'unknown'; pods counted when running.
-  async labStatus() {
-    if (this.statusCache && Date.now() - this.statusCache.time < STATUS_TTL_MS) return this.statusCache.value;
+  // fresh: the user pressed Refresh, so a 4-second-old answer is too old (1 s is the floor).
+  async labStatus({ fresh = false } = {}) {
+    const ttl = fresh ? FRESH_TTL_MS : STATUS_TTL_MS;
+    if (this.statusCache && Date.now() - this.statusCache.time < ttl) return this.statusCache.value;
     const value = { cluster: 'unknown', pods: null, checkedAt: new Date().toISOString() };
     const c = await this.probe('clusters');
     if (c.missing) value.cluster = 'tools-missing';

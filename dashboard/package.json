@@ -1,0 +1,14 @@
+{
+  "name": "lab-dashboard",
+  "private": true,
+  "description": "Test tooling for the lab dashboard. The dashboard itself has NO npm dependencies: these are only used by the browser tests.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test 'test/*.test.js'",
+    "test:browser": "node --test --test-concurrency=1 'test/browser/*.test.js'"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.66.0"
+  }
+}

@@ -89,6 +89,13 @@ test('lab status: cluster and pods, from fixed read-only commands', async () => 
   ]);
   await r.labStatus();
   assert.equal(ex.calls.length, 2, 'cached for a few seconds');
+  await r.labStatus({ fresh: true });
+  assert.equal(ex.calls.length, 2, 'even a refresh reuses an answer under 1 s old');
+  r.statusCache.time -= 1500;
+  await r.labStatus();
+  assert.equal(ex.calls.length, 2, 'a 1.5 s old answer is fine normally');
+  await r.labStatus({ fresh: true });
+  assert.equal(ex.calls.length, 4, 'but not for an explicit refresh');
 });
 
 test('lab status: no cluster, kind missing, kind failing', async () => {

@@ -48,7 +48,7 @@
     if (res.status === 403) { await getToken(true); res = await go(); } // the server restarted: new session token
     return { status: res.status, body: await res.json().catch(() => ({})) };
   }
-  async function loadLab() { try { lab = await getJSON('/api/lab/status'); } catch (_) { lab = null; } }
+  async function loadLab(fresh) { try { lab = await getJSON('/api/lab/status' + (fresh ? '?fresh=1' : '')); } catch (_) { lab = null; } }
 
   // ---------- small helpers ----------
   const running = () => !!job && job.state === 'running';
@@ -83,7 +83,7 @@
     const text = out.id === j.id ? out.text : '';
     return `<section class="box result"><span class="label">${esc(title)}</span>
       <div class="res-head">${head}</div>
-      <details class="log" open><summary>Output${j.logTruncated ? ' (truncated)' : ''}</summary><pre data-log="${esc(j.id)}">${esc(text) || '<span class="muted">(no output yet)</span>'}</pre></details>
+      <details class="log" open><summary>Output${j.logTruncated ? ' (truncated)' : ''}</summary><pre data-log="${esc(j.id)}" tabindex="0" role="region" aria-label="Output of ${esc(j.display)}">${esc(text) || '<span class="muted">(no output yet)</span>'}</pre></details>
     </section>`;
   }
 
@@ -134,13 +134,14 @@
     const at = (mine && mine.endedAt) || (s && s.at);
     const head = (r.ok ? '<span class="res-state pass">All checks passed</span>' : `<span class="res-state fail">${r.failed} failing</span>`) + ` <span class="muted">${esc(ago(at))}</span>`;
     const list = (r.results || []).length ? `<ul class="results">${r.results.map(x => `<li class="r-${x.status.toLowerCase()}"><span class="r-mark">${x.status === 'PASS' ? '✓' : x.status === 'FAIL' ? '✗' : '!'}</span>${esc(x.label)}</li>`).join('')}</ul>` : '';
-    const log = mine && out.id === mine.id && out.text ? `<details class="log"><summary>Output</summary><pre data-log="${esc(mine.id)}">${esc(out.text)}</pre></details>` : '';
+    const log = mine && out.id === mine.id && out.text ? `<details class="log"><summary>Output</summary><pre data-log="${esc(mine.id)}" tabindex="0" role="region" aria-label="Output of ${esc(mine.display)}">${esc(out.text)}</pre></details>` : '';
     return `<section class="box result"><span class="label">Last check</span><div class="res-head">${head}</div>${list}${log}</section>`;
   }
 
+  // markdown may still be loading (undefined): the header renders straight away.
   function renderTicket(m, markdown) {
     const section = data.sections.find(s => s.id === m.section);
-    const t = MD.splitTicket(markdown);
+    const t = markdown == null ? null : MD.splitTicket(markdown);
     const boxes = [];
     if (m.incident) boxes.push(`<div class="box incident"><span class="label">${esc(m.incident.verb)}</span>
       <div class="cmd"><code>${esc(m.incident.command)}</code>${copyBtn(m.incident.command)}</div>
@@ -158,7 +159,7 @@
       </div>
       ${boxes.length ? `<div class="cmds">${boxes.join('')}</div>` : ''}
       ${sim}${m.check ? checkResults(m) : ''}
-      <article class="md">${MD.render(t.body)}</article>`;
+      <article class="md">${t ? MD.render(t.body) : '<p class="muted">Loading the ticket…</p>'}</article>`;
   }
 
   // ---------- the lab page ----------
@@ -199,7 +200,6 @@
 
     let inner;
     if (page === 'lab') inner = renderLab();
-    else if (!tickets.has(page.id)) inner = '<p class="muted">Loading…</p>';
     else inner = renderTicket(page, tickets.get(page.id));
     brief.innerHTML = `<div class="view" data-page="${esc(pageKey())}"><div class="inner">${inner}</div></div>`;
 
@@ -211,6 +211,8 @@
       if (hadFocus) $('resetConfirm').focus();
     }
     brief.querySelectorAll('pre[data-log]').forEach(pre => { pre.scrollTop = pre.scrollHeight; });
+    // Code blocks can scroll sideways: keyboard users must be able to reach and scroll them.
+    brief.querySelectorAll('article.md pre').forEach(pre => { pre.tabIndex = 0; });
   }
   const pageKey = () => (page === 'lab' ? 'lab' : page ? page.id : '');
 
@@ -239,6 +241,7 @@
       if (location.hash !== '#/lab') history.replaceState(null, '', '#/lab');
       document.title = 'Lab controls · DevSecOps Lab';
       refresh();
+      if (focus) $('brief').focus();
       loadLab().then(refresh);
     } else {
       const m = data.missions.find(x => x.id === target) || data.missions[0];
@@ -246,6 +249,7 @@
       if (location.hash !== '#/ticket/' + m.id) history.replaceState(null, '', '#/ticket/' + m.id);
       document.title = `${m.id} · ${m.title} · DevSecOps Lab`;
       refresh();
+      if (focus) $('brief').focus(); // at once: keyboard users should not wait for the text to load
       try {
         if (!tickets.has(m.id)) tickets.set(m.id, (await getJSON(`/api/missions/${encodeURIComponent(m.id)}/ticket`)).markdown);
         if (page === m) renderPage();
@@ -255,7 +259,6 @@
     }
     prefs.last = target === 'lab' ? 'lab' : page.id;
     savePrefs(prefs);
-    if (focus) $('brief').focus();
   }
 
   // ---------- starting and following jobs ----------
@@ -305,7 +308,7 @@
       const finished = j.state !== 'running';
       job = j;
       if (finished) {
-        [progress] = await Promise.all([getJSON('/api/progress'), loadLab()]);
+        [progress] = await Promise.all([getJSON('/api/progress'), loadLab(true)]); // the job may have changed the lab
         refresh();
         return;
       }
@@ -339,7 +342,7 @@
   $('brief').addEventListener('click', async e => {
     const s = e.target.closest('button[data-start]');
     if (s) { s.disabled = true; return start(s.dataset.start, s.dataset.id); }
-    if (e.target.closest('button[data-refresh]')) { lab = null; await loadLab(); return refresh(); }
+    if (e.target.closest('button[data-refresh]')) { await loadLab(true); return refresh(); }
     const b = e.target.closest('button[data-copy]');
     if (!b) return;
     try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
