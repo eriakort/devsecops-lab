@@ -25,6 +25,7 @@ A practice environment that runs in your browser. You join the fictional company
 | Runtime threat detection | Falco | 17 |
 | Dynamic application security testing | ZAP / Nuclei | 18 |
 | Infrastructure as code scanning | Trivy config | 19 |
+| External secrets management | External Secrets Operator | 20 |
 | Portfolio write-up | - | 15 |
 
 ## Getting started (browser only)
