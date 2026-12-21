@@ -23,6 +23,7 @@ diff -u app/Dockerfile solutions/files/app/Dockerfile
 | 12 | `files/lab/ci/docs-preview.yml` | Untrusted code runs under `pull_request` with no secrets; untrusted text goes through `env:`, never into `${{ }}` in a script |
 | 13 | `files/app/requirements.in`, `files/app/requirements.txt`, `files/app/pip.conf` | A full hash-locked lock file, `require-hashes` for every install, and a cooldown for brand-new uploads |
 | 14 | `tools/14-model-answer.py` (generates the reports) | Answer "are we affected?" per product, from the SBOM and the running versions; the CRA clock only starts for actively exploited bugs in what you ship |
+| 16 | `files/policies/verify-images.yaml` (adapt the public key) | Sign the image with Cosign; Kyverno rejects anything not signed by your key |
 
 ## Ticket 01: notes
 
