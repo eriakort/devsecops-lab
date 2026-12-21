@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" role="img" aria-label="ShopFast in the cluster">
+  <rect width="900" height="280" fill="#0f141c"/>
+  <text x="24" y="36" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="18" font-weight="600">ShopFast in the cluster</text>
+  <rect x="24" y="60" width="154" height="180" rx="10" fill="#151c27" stroke="#7fb2f5" stroke-width="2"/>
+  <text x="101" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Code</text>
+  <text x="101" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">app/</text>
+  <path d="M182 150 L194 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="198" y="60" width="154" height="180" rx="10" fill="#151c27" stroke="#fb923c" stroke-width="2"/>
+  <text x="275" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Image</text>
+  <text x="275" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">Dockerfile</text>
+  <path d="M356 150 L368 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="372" y="60" width="154" height="180" rx="10" fill="#151c27" stroke="#78d39f" stroke-width="2"/>
+  <text x="449" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Pod</text>
+  <text x="449" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">Deployment</text>
+  <path d="M530 150 L542 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="546" y="60" width="154" height="180" rx="10" fill="#151c27" stroke="#7fb2f5" stroke-width="2"/>
+  <text x="623" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Service</text>
+  <text x="623" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">stable name</text>
+  <path d="M704 150 L716 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="720" y="60" width="154" height="180" rx="10" fill="#151c27" stroke="#8e9ab0" stroke-width="2"/>
+  <text x="797" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Namespace</text>
+  <text x="797" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">boundary</text>
+  <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#fb923c"/></marker></defs>
+</svg>

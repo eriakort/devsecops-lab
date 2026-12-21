@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" role="img" aria-label="Career evidence">
+  <rect width="900" height="280" fill="#0f141c"/>
+  <text x="24" y="36" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="18" font-weight="600">Career evidence</text>
+  <rect x="24" y="60" width="270" height="180" rx="10" fill="#151c27" stroke="#7fb2f5" stroke-width="2"/>
+  <text x="159" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Commits</text>
+  <text x="159" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">history of fixes</text>
+  <path d="M298 150 L310 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="314" y="60" width="270" height="180" rx="10" fill="#151c27" stroke="#fb923c" stroke-width="2"/>
+  <text x="449" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Reports</text>
+  <text x="449" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">what you found</text>
+  <path d="M588 150 L600 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="604" y="60" width="270" height="180" rx="10" fill="#151c27" stroke="#78d39f" stroke-width="2"/>
+  <text x="739" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Before / after</text>
+  <text x="739" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">proof of change</text>
+  <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#fb923c"/></marker></defs>
+</svg>

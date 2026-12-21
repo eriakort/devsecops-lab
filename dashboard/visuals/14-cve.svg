@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" role="img" aria-label="CVE Monday: SBOM and VEX">
+  <rect width="900" height="280" fill="#0f141c"/>
+  <text x="24" y="36" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="18" font-weight="600">CVE Monday: SBOM and VEX</text>
+  <rect x="24" y="60" width="198" height="180" rx="10" fill="#151c27" stroke="#7fb2f5" stroke-width="2"/>
+  <text x="123" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Running software</text>
+  <text x="123" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">what is deployed</text>
+  <path d="M226 150 L238 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="242" y="60" width="198" height="180" rx="10" fill="#151c27" stroke="#fb923c" stroke-width="2"/>
+  <text x="341" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">SBOM</text>
+  <text x="341" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">components</text>
+  <path d="M444 150 L456 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="460" y="60" width="198" height="180" rx="10" fill="#151c27" stroke="#f2b04b" stroke-width="2"/>
+  <text x="559" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">VEX</text>
+  <text x="559" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">affected?</text>
+  <path d="M662 150 L674 150" stroke="#fb923c" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="678" y="60" width="198" height="180" rx="10" fill="#151c27" stroke="#78d39f" stroke-width="2"/>
+  <text x="777" y="140" fill="#e3e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="600" text-anchor="middle">Action or none</text>
+  <text x="777" y="170" fill="#8e9ab0" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">CRA clock</text>
+  <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#fb923c"/></marker></defs>
+</svg>
