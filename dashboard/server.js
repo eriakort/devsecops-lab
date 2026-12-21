@@ -22,7 +22,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { SECTIONS, MISSIONS, byId } = require('./missions.js');
 const { STATIC, TICKETS, publicMission } = require('./public-files.js');
-const { Runner } = require('./runner.js');
+const { Runner, planFor } = require('./runner.js');
 const { Progress } = require('./progress.js');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
@@ -190,6 +190,11 @@ function createServer({ root = DEFAULT_ROOT, watch = false, env = process.env, p
     // Deleting the cluster must be typed out, not just clicked: a click can be tricked
     // (clickjacking in a frame); typing the word "reset" cannot.
     if (pathname === '/api/lab/reset') return body => (body.confirm === 'reset' ? { action: 'lab-reset', mission: null } : { status: 400, error: 'type "reset" to confirm' });
+    if (pathname === '/api/lab/cmd') return body => {
+      const plan = planFor('cmd', body.command);
+      if (!plan) return { status: 400, error: 'command not allowed (see the terminal page for the allow-list)' };
+      return { action: 'cmd', mission: body.command };
+    };
     return null;
   }
 
