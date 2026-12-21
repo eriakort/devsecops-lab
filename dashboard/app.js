@@ -63,7 +63,7 @@
   const running = () => !!job && job.state === 'running';
   const status = id => progress.tickets[id] || null;
   const isLab = j => j && (j.action === 'lab-up' || j.action === 'lab-reset');
-  const jobPage = j => (isLab(j) ? '#/lab' : '#/ticket/' + j.mission);
+  const jobPage = j => (isLab(j) ? '#/lab' : j && j.action === 'cmd' ? '#/terminal' : '#/ticket/' + j.mission);
   const elapsed = j => Math.max(0, Math.round(((j.endedAt ? Date.parse(j.endedAt) : Date.now()) - Date.parse(j.startedAt)) / 1000));
   const ago = iso => {
     if (!iso) return '';
@@ -87,21 +87,18 @@
   function jobBox(j, title) {
     let head;
     if (j.state === 'running') head = `<span class="res-state run">Running</span> <span class="muted">${secs(j)}</span>`;
-    else if (j.state === 'done') head = `<span class="res-state pass">Finished</span> <span class="muted">${esc(ago(j.endedAt))} · took ${elapsed(j)} s</span>`;
-    else head = `<span class="res-state fail">${j.state === 'timeout' ? 'Timed out' : 'Failed'}</span> <span class="muted">${esc(j.error || '')}</span>`;
-    const text = out.id === j.id ? out.text : '';
-    return `<section class="box result"><span class="label">${esc(title)}</span>
-      <div class="res-head">${head}</div>
-      <details class="log" open><summary>Output${j.logTruncated ? ' (truncated)' : ''}</summary><pre data-log="${esc(j.id)}" tabindex="0" role="region" aria-label="Output of ${esc(j.display)}">${esc(text) || '<span class="muted">(no output yet)</span>'}</pre></details>
-    </section>`;
+    else if (j.state === 'done') head = `<span class="res-state pass">Done</span> <span class="muted">${secs(j)}</span>`;
+    else head = `<span class="res-state fail">${j.state === 'timeout' ? 'Timed out' : 'Failed'}</span> <span class="muted">${secs(j)}</span>`;
+    const log = out.id === j.id ? out.text : (j.log || '');
+    return `<section class="box result"><span class="label">${esc(title)}</span><div class="res-head">${head}</div>
+      <pre data-log="${esc(j.id)}" tabindex="0" role="region" aria-label="Output of ${esc(j.display)}">${esc(log) || '<span class="muted">(no output yet)</span>'}</pre></section>`;
   }
 
-  // ---------- header ----------
+  // ---------- HUD ----------
   function renderHud() {
     if (STATIC) {
       $('hud').innerHTML = `<span class="mode" title="Checks, incidents and lab controls run in your codespace">Read-only copy</span>`
-        // A copy of their own ("Use this template") is where learners' fixes and reports are kept;
-        // a codespace opened on this repository can't push its work anywhere.
+        + `<a class="btn" href="https://github.com/codespaces" target="_blank" rel="noopener noreferrer" title="Open your existing Codespaces">Open my Codespaces</a>`
         + (REPO ? `<a class="btn primary" href="https://github.com/${esc(REPO)}/generate" target="_blank" rel="noopener noreferrer" title="Use this template: creates your own copy of the lab on GitHub, then open a codespace on it">Start the lab: make your copy</a>` : '');
       return;
     }
@@ -122,6 +119,8 @@
     const labMark = running() && isLab(job) ? '<span class="st st-run" title="Running">●</span>' : `<span class="dot ${cls}" title="${esc(label)}"></span>`;
     let html = STATIC ? '' : `<div class="lvl"><button class="mission lab${labOn ? ' on' : ''}" type="button" data-id="lab"${labOn ? ' aria-current="true"' : ''}>
         <span class="num">⌂</span><span class="m-main"><span class="m-kind">Lab controls</span>${esc(label)}</span>${labMark}</button></div>`;
+    html += STATIC ? '' : `<div class="lvl"><button class="mission lab${page === 'terminal' ? ' on' : ''}" type="button" data-id="terminal"${page === 'terminal' ? ' aria-current="true"' : ''}>
+        <span class="num">▸</span><span class="m-main"><span class="m-kind">Terminal</span>Run allow-listed commands</span></button></div>`;
     html += data.sections.map(s => {
       const ms = data.missions.filter(m => m.section === s.id);
       if (!ms.length) return '';
@@ -161,47 +160,57 @@
     const boxes = [];
     if (m.incident) boxes.push(`<div class="box incident"><span class="label">${esc(m.incident.verb)}</span>
       <div class="cmd"><code>${esc(m.incident.command)}</code>${copyBtn(m.incident.command)}</div>
-      ${STATIC ? '<p class="hint">Run it in the terminal of your codespace before you start the ticket.</p>' : `<div class="run-row">${actionBtn(`data-start="incident" data-id="${esc(m.id)}"`, m.incident.verb, { mine: job && job.mission === m.id && job.action === 'incident' })}<span class="hint">Do this before you start the ticket.</span></div>`}</div>`);
-    if (m.check) boxes.push(`<div class="box check"><span class="label">Check your work</span>
+      ${STATIC ? '' : actionBtn(`data-start="incident" data-id="${esc(m.id)}"`, m.incident.verb, { mine: job && job.mission === m.id && job.action === 'incident' })}</div>`);
+    if (m.check) boxes.push(`<div class="box"><span class="label">Check your work</span>
       <div class="cmd"><code>${esc(m.check.command)}</code>${copyBtn(m.check.command)}</div>
-      ${STATIC ? '<p class="hint">Run it in the terminal of your codespace: it prints PASS or FAIL for each objective.</p>' : `<div class="run-row">${actionBtn(`data-start="check" data-id="${esc(m.id)}"`, 'Run check', { mine: job && job.mission === m.id && job.action === 'check' })}<span class="hint">The same check as the terminal command. Some take a few minutes.</span></div>`}</div>`);
-    const sim = job && job.mission === m.id && job.action === 'incident' ? jobBox(job, m.incident.verb) : '';
-    return `<div class="eyebrow">${esc(section ? section.title : '')} · ${esc(KIND_LABEL[m.kind] || 'Ticket')} ${esc(m.id)}</div>
+      ${STATIC ? '' : actionBtn(`data-start="check" data-id="${esc(m.id)}"`, 'Run check', { mine: job && job.mission === m.id && job.action === 'check' })}</div>`);
+    const tools = m.tools.length ? `<div class="tools">${m.tools.map(t => `<span class="pill tool">${esc(t)}</span>`).join('')}</div>` : '';
+    return `<header class="tk-line"><span class="pill">${esc(m.id)}</span>${section ? `<span class="muted">${esc(section.title)}</span>` : ''}${m.priority ? `<span class="pill ${PRIORITY_CLASS[m.priority] || ''}">${esc(m.priority)}</span>` : ''}${tools}</header>
       <h1>${esc(m.title)}</h1>
-      <div class="tk-line">
-        ${m.from ? `<span>From <b>${esc(m.from)}</b></span>` : ''}
-        ${m.priority ? `<span class="pill ${PRIORITY_CLASS[m.priority] || ''}">${esc(m.priority)}</span>` : ''}
-        ${m.tools.map(x => `<span class="pill tool">${esc(x)}</span>`).join('')}
-      </div>
-      ${boxes.length ? `<div class="cmds">${boxes.join('')}</div>` : ''}
-      ${sim}${m.check ? checkResults(m) : ''}
-      <article class="md">${t ? MD.render(t.body) : '<p class="muted">Loading the ticket…</p>'}</article>`;
+      ${m.from ? `<p class="from">From: ${esc(m.from)}</p>` : ''}
+      ${t ? `<article class="md">${MD.render(t.body)}</article>` : '<p class="muted">Loading…</p>'}
+      ${boxes.join('')}
+      ${m.check && !STATIC ? checkResults(m) : ''}`;
   }
 
-  // ---------- the lab page ----------
+  // ---------- lab controls ----------
   function renderLab() {
-    const [cls, label] = CLUSTER[(lab && lab.cluster) || 'unknown'];
-    const pods = lab && lab.pods ? `${lab.pods.total} pods${lab.pods.notReady ? `, <b class="warn">${lab.pods.notReady} not ready</b>` : ', all ready'}` : '';
-    const labJob = isLab(job) ? job : null;
-    const exists = lab && lab.cluster === 'running';
-    return `<div class="eyebrow">Lab controls</div>
-      <h1>The lab</h1>
-      <div class="tk-line"><span class="dot ${cls}"></span><span>${esc(label)}</span>${pods ? `<span>· ${pods}</span>` : ''}
-        <span class="muted">· checked ${esc(ago(lab && lab.checkedAt))}</span><button class="btn" type="button" data-refresh>Refresh</button></div>
-      <div class="cmds">
-        <div class="box check"><span class="label">${exists ? 'Rebuild and redeploy' : 'Start the lab'}</span>
-          <div class="cmd"><code>./scripts/lab-up.sh</code>${copyBtn('./scripts/lab-up.sh')}</div>
-          <div class="run-row">${actionBtn('data-start="lab-up"', exists ? 'Rebuild & redeploy' : 'Start the lab', { mine: labJob && labJob.action === 'lab-up' })}
-          <span class="hint">Creates the cluster if needed, builds the ShopFast image and applies <code>k8s/</code>. The first time takes a few minutes.</span></div></div>
-        <div class="box incident"><span class="label">Reset the lab</span>
-          <div class="cmd"><code>./scripts/lab-reset.sh</code>${copyBtn('./scripts/lab-reset.sh')}</div>
-          <p class="hint">Deletes the whole cluster: everything running in it is gone. Your files are kept. Type <b>reset</b> to confirm.</p>
-          <div class="run-row"><label class="sr" for="resetConfirm">Type reset to confirm</label>
-            <input id="resetConfirm" class="confirm" type="text" autocomplete="off" spellcheck="false" placeholder="reset">
-            ${running() ? actionBtn('', '', { mine: labJob && labJob.action === 'lab-reset' }) : '<button class="btn danger" type="button" data-start="lab-reset" disabled>Delete the cluster</button>'}</div></div>
-      </div>
+    const labJob = job && isLab(job) ? job : null;
+    return `<header class="tk-line"><span class="pill">Lab</span></header>
+      <h1>Lab controls</h1>
+      <p class="muted">Start or rebuild the cluster, or delete it. One job at a time across the whole lab.</p>
+      <div class="box"><span class="label">Cluster</span>
+        <div class="run-row">${actionBtn('data-start="lab-up"', lab && lab.cluster === 'running' ? 'Rebuild & redeploy' : 'Start the lab', { mine: labJob && labJob.action === 'lab-up' })}
+        <button class="btn" type="button" data-refresh>Refresh status</button></div>
+        <p class="muted small">${lab ? `Status: ${esc(lab.cluster)}${lab.pods ? ` · ${lab.pods.total} pods (${lab.pods.notReady} not ready)` : ''}` : 'Status unknown'}</p></div>
+      <div class="box danger-box"><span class="label">Danger</span>
+        <p class="muted small">Deletes the kind cluster. Your files are kept. Type <code>reset</code> to enable the button.</p>
+        <div class="run-row"><label class="sr" for="resetConfirm">Type reset to confirm</label>
+          <input id="resetConfirm" class="confirm" type="text" autocomplete="off" spellcheck="false" placeholder="reset">
+          ${running() ? actionBtn('', '', { mine: labJob && labJob.action === 'lab-reset' }) : '<button class="btn danger" type="button" data-start="lab-reset" disabled>Delete the cluster</button>'}</div></div>
       ${labJob ? jobBox(labJob, labJob.action === 'lab-up' ? 'Start the lab' : 'Reset the lab') : ''}
       <p class="muted small">Tip: <code>kubectl get pods -A</code> in the terminal shows the same pods.</p>`;
+  }
+
+  // ---------- terminal (allow-listed commands, no shell) ----------
+  function renderTerminal() {
+    const quick = [
+      'kubectl get pods -A',
+      'kubectl get deploy,svc,networkpolicy -n shopfast',
+      'trivy config --severity HIGH,CRITICAL iac/',
+      'helm list -A',
+    ];
+    const termJob = job && job.action === 'cmd' ? job : null;
+    return `<header class="tk-line"><span class="pill">Terminal</span></header>
+      <h1>Lab terminal</h1>
+      <p class="muted">Run common lab commands from the browser. Only an allow-list is accepted (no shell, no <code>delete</code>/<code>apply</code>/<code>exec</code> on kubectl, no destructive docker/git). Output streams like the other jobs.</p>
+      <form class="term-form" id="termForm">
+        <input id="termInput" class="confirm" type="text" autocomplete="off" spellcheck="false" placeholder="kubectl get pods -A" ${running() ? 'disabled' : ''}>
+        <button class="btn primary" type="submit" ${running() ? 'disabled' : ''}>Run</button>
+      </form>
+      <div class="quick">${quick.map(c => `<button class="btn" type="button" data-term="${esc(c)}" ${running() ? 'disabled' : ''}>${esc(c)}</button>`).join('')}</div>
+      ${termJob ? jobBox(termJob, termJob.display) : '<p class="muted small">No command running. Try one of the buttons above or type your own.</p>'}
+      <p class="muted small">Allowed: kubectl, trivy, cosign, helm, kind, gitleaks, semgrep, docker (read-only), ls, cat, pwd, which, echo, curl, git (read-only).</p>`;
   }
 
   // ---------- page rendering ----------
@@ -216,6 +225,7 @@
 
     let inner;
     if (page === 'lab') inner = renderLab();
+    else if (page === 'terminal') inner = renderTerminal();
     else inner = renderTicket(page, tickets.get(page.id));
     brief.innerHTML = `<div class="view" data-page="${esc(pageKey())}"><div class="inner">${inner}</div></div>`;
 
@@ -230,7 +240,7 @@
     // Code blocks can scroll sideways: keyboard users must be able to reach and scroll them.
     brief.querySelectorAll('article.md pre').forEach(pre => { pre.tabIndex = 0; });
   }
-  const pageKey = () => (page === 'lab' ? 'lab' : page ? page.id : '');
+  const pageKey = () => (page === 'lab' ? 'lab' : page === 'terminal' ? 'terminal' : page ? page.id : '');
 
   function refresh() {
     renderHud();
@@ -252,7 +262,7 @@
   }
 
   async function show(target, { focus = false } = {}) {
-    if (target === 'lab' && STATIC) target = data.missions[0].id; // no lab in the read-only copy
+    if ((target === 'lab' || target === 'terminal') && STATIC) target = data.missions[0].id; // no lab/terminal in the read-only copy
     if (target === 'lab') {
       page = 'lab';
       if (location.hash !== '#/lab') history.replaceState(null, '', '#/lab');
@@ -260,6 +270,12 @@
       refresh();
       if (focus) $('brief').focus();
       loadLab().then(refresh);
+    } else if (target === 'terminal') {
+      page = 'terminal';
+      if (location.hash !== '#/terminal') history.replaceState(null, '', '#/terminal');
+      document.title = 'Terminal · DevSecOps Lab';
+      refresh();
+      if (focus) $('brief').focus();
     } else {
       const m = data.missions.find(x => x.id === target) || data.missions[0];
       page = m;
@@ -274,7 +290,7 @@
         $('brief').innerHTML = `<div class="view"><div class="error">Could not load ticket ${esc(m.id)}: ${esc(e.message)}</div></div>`;
       }
     }
-    prefs.last = target === 'lab' ? 'lab' : page.id;
+    prefs.last = target === 'lab' ? 'lab' : target === 'terminal' ? 'terminal' : page.id;
     savePrefs(prefs);
   }
 
@@ -284,10 +300,13 @@
     incident: id => `/api/missions/${encodeURIComponent(id)}/incident`,
     'lab-up': () => '/api/lab/up',
     'lab-reset': () => '/api/lab/reset',
+    cmd: () => '/api/lab/cmd',
   };
 
   async function start(action, id) {
-    const body = action === 'lab-reset' ? { confirm: ($('resetConfirm') && $('resetConfirm').value.trim()) || '' } : {};
+    const body = action === 'lab-reset' ? { confirm: ($('resetConfirm') && $('resetConfirm').value.trim()) || '' }
+      : action === 'cmd' ? { command: id || '' }
+      : {};
     let r;
     try { r = await post(START[action](id), body); }
     catch (e) { notice(`Could not reach the dashboard server: ${e.message}`); return refresh(); }
@@ -295,6 +314,7 @@
       job = r.body.job;
       out = { id: job.id, text: '' };
       if (action === 'lab-reset' && $('resetConfirm')) $('resetConfirm').value = '';
+      if (action === 'cmd' && $('termInput')) $('termInput').value = '';
     } else if (r.status === 409) {
       if (r.body.job) job = r.body.job;
       notice('Another job is already running. Try again when it has finished.');
@@ -359,6 +379,8 @@
   $('brief').addEventListener('click', async e => {
     const s = e.target.closest('button[data-start]');
     if (s) { s.disabled = true; return start(s.dataset.start, s.dataset.id); }
+    const t = e.target.closest('button[data-term]');
+    if (t && !running()) { return start('cmd', t.dataset.term); }
     if (e.target.closest('button[data-refresh]')) { await loadLab(true); return refresh(); }
     const b = e.target.closest('button[data-copy]');
     if (!b) return;
@@ -371,10 +393,17 @@
     }
     setTimeout(() => { b.textContent = 'Copy'; }, 1500);
   });
+  $('brief').addEventListener('submit', e => {
+    if (e.target.id !== 'termForm') return;
+    e.preventDefault();
+    const input = $('termInput');
+    if (input && input.value.trim() && !running()) start('cmd', input.value.trim());
+  });
   window.addEventListener('hashchange', () => {
     if (location.hash === '#/lab') { if (page !== 'lab') show('lab'); return; }
+    if (location.hash === '#/terminal') { if (page !== 'terminal') show('terminal'); return; }
     const m = location.hash.match(/^#\/ticket\/(\d{2})$/);
-    if (m && (!page || page === 'lab' || page.id !== m[1])) show(m[1]);
+    if (m && (!page || page === 'lab' || page === 'terminal' || page.id !== m[1])) show(m[1]);
   });
 
   // ---------- start ----------
@@ -398,7 +427,7 @@
     await loadLab();
     renderHud();
     const h = location.hash;
-    const fromHash = h === '#/lab' ? 'lab' : (h.match(/^#\/ticket\/(\d{2})$/) || [])[1];
+    const fromHash = h === '#/lab' ? 'lab' : h === '#/terminal' ? 'terminal' : (h.match(/^#\/ticket\/(\d{2})$/) || [])[1];
     await show(fromHash || prefs.last || data.missions[0].id);
     poll(); // a job started before this page loaded keeps updating here
   })();
