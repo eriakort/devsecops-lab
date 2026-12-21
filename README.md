@@ -45,7 +45,7 @@ A practice environment that runs in your browser. You join the fictional company
 
 ## Lab dashboard
 
-The codespace also starts a small dashboard that shows every ticket, runs its check and its incident simulation with one click, marks which tickets pass, and has **Lab controls** to start, rebuild or reset the cluster with live output. It opens in the editor's preview panel; you can also open it from the **PORTS** tab ("Lab dashboard", port 4173). The port is **private**: only you can open it. Keep it that way, because the dashboard can run the lab's scripts.
+The codespace also starts a small dashboard that shows every ticket, runs its check and its incident simulation with one click, marks which tickets pass, has a **terminal** for common allow-listed commands, and has **Lab controls** to start, rebuild or reset the cluster with live output. It opens in the editor's preview panel; you can also open it from the **PORTS** tab ("Lab dashboard", port 4173). The port is **private**: only you can open it. Keep it that way, because the dashboard can run the lab's scripts.
 
 Every button runs exactly the same script as the terminal command shown next to it, one job at a time. Check results are kept in `.lab/progress.json`. Deleting the cluster asks you to type `reset` first.
 
@@ -54,7 +54,9 @@ Every button runs exactly the same script as the terminal command shown next to 
 ./scripts/dashboard.sh restart    # restart it (log: .lab/dashboard.log)
 ```
 
-**Read the tickets without a codespace:** a read-only copy of the dashboard is online at <https://eriakort.github.io/devsecops-lab/dashboard/>. It shows every ticket and its commands; checks, incidents and lab controls only run in your codespace.
+**Read the tickets without a codespace:** a read-only copy of the dashboard is online at <https://eriakort.github.io/devsecops-lab/dashboard/>. It shows every ticket and its commands; checks, incidents, the terminal and lab controls only run in your codespace.
+
+**Easy way back to your Codespace:** from the read-only copy click **Open my Codespaces**, pick the one for this lab, then open the **Lab dashboard** from the Ports tab (port 4173). That version has the terminal and can run checks.
 
 How it is built, and the security rules it follows: [`dashboard/README.md`](dashboard/README.md).
 
