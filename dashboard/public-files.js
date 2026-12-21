@@ -12,6 +12,10 @@ const STATIC = {
   '/favicon.svg': 'dashboard/favicon.svg',
   '/app.js': 'dashboard/app.js',
   '/markdown-lite.js': 'dashboard/markdown-lite.js',
+  '/visuals/05-sqli.jpg': 'dashboard/visuals/05-sqli.jpg',
+  '/visuals/05-sqli.mp4': 'dashboard/visuals/05-sqli.mp4',
+  '/visuals/07-pod-security.jpg': 'dashboard/visuals/07-pod-security.jpg',
+  '/visuals/09-networkpolicy.jpg': 'dashboard/visuals/09-networkpolicy.jpg',
 };
 
 const TICKETS = MISSIONS.map(m => m.ticket);
@@ -22,6 +26,7 @@ const publicMission = (m, available = true) => ({
   id: m.id, section: m.section, kind: m.kind, title: m.title, from: m.from, priority: m.priority, tools: m.tools,
   check: m.check ? { command: './scripts/check.sh ' + m.check } : null,
   incident: m.incident ? { command: './' + m.incident.script, verb: m.incident.verb } : null,
+  visuals: m.visuals || null,
   available,
 });
 

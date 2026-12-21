@@ -71,7 +71,12 @@ main{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);min-he
 .pill.p3{color:var(--blue);border-color:rgba(127,178,245,.5)}
 .pill.tool{color:var(--ink);background:var(--raise)}
 
-.term-form{display:flex;gap:8px;margin:12px 0}
+.keypoints{margin:12px 0 18px;border:1px solid var(--line);border-radius:10px;background:var(--raise);padding:10px 14px}
+.keypoints summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.kp-list{margin:8px 0 4px;padding-left:18px}
+.kp-list li{margin:4px 0}
+.visual{margin:12px 0}
+.visual img,.visual video{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:var(--term)}
 .term-form input{flex:1;font-family:var(--f-mono);font-size:13.5px;padding:8px 10px;background:var(--term);color:var(--term-ink);border:1px solid var(--line);border-radius:8px}
 .quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}
 .quick .btn{font-family:var(--f-mono);font-size:12px}

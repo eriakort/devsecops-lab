@@ -59,6 +59,15 @@ function build(outDir, repo = '') {
   fs.writeFileSync(path.join(out, 'index.html'), staticIndex(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), repo));
   for (const f of PAGE_FILES) fs.copyFileSync(path.join(__dirname, f), path.join(out, f));
 
+  // Visual assets (diagrams / short animations) for the Key points panel.
+  const visualsDir = path.join(__dirname, 'visuals');
+  if (fs.existsSync(visualsDir)) {
+    fs.mkdirSync(path.join(out, 'visuals'), { recursive: true });
+    for (const name of fs.readdirSync(visualsDir)) {
+      fs.copyFileSync(path.join(visualsDir, name), path.join(out, 'visuals', name));
+    }
+  }
+
   const missions = MISSIONS.map(m => publicMission(m, fs.existsSync(path.join(ROOT, m.ticket))));
   fs.writeFileSync(path.join(out, 'data', 'missions.json'), JSON.stringify({ version: 'static', sections: SECTIONS, missions }) + '\n');
   for (const m of MISSIONS) {

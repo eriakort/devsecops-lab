@@ -153,6 +153,20 @@
     return `<section class="box result"><span class="label">Last check</span><div class="res-head">${head}</div>${list}${log}</section>`;
   }
 
+  // ---------- visual key points ----------
+  function keyPoints(m) {
+    const v = m.visuals;
+    if (!v) return '';
+    const points = (v.points || []).map(p => `<li>${esc(p)}</li>`).join('');
+    const diagrams = (v.diagrams || []).map(src => `<figure class="visual"><img src="${esc(src)}" alt="Diagram for ticket ${esc(m.id)}"></figure>`).join('');
+    const anim = v.animation ? `<figure class="visual"><video src="${esc(v.animation)}" controls preload="metadata" aria-label="Animation for ticket ${esc(m.id)}"></video></figure>` : '';
+    return `<details class="keypoints">
+      <summary>Key points & visuals</summary>
+      <ul class="kp-list">${points}</ul>
+      ${diagrams}${anim}
+    </details>`;
+  }
+
   // markdown may still be loading (undefined): the header renders straight away.
   function renderTicket(m, markdown) {
     const section = data.sections.find(s => s.id === m.section);
@@ -168,6 +182,7 @@
     return `<header class="tk-line"><span class="pill">${esc(m.id)}</span>${section ? `<span class="muted">${esc(section.title)}</span>` : ''}${m.priority ? `<span class="pill ${PRIORITY_CLASS[m.priority] || ''}">${esc(m.priority)}</span>` : ''}${tools}</header>
       <h1>${esc(m.title)}</h1>
       ${m.from ? `<p class="from">From: ${esc(m.from)}</p>` : ''}
+      ${keyPoints(m)}
       ${t ? `<article class="md">${MD.render(t.body)}</article>` : '<p class="muted">Loading…</p>'}
       ${boxes.join('')}
       ${m.check && !STATIC ? checkResults(m) : ''}`;
