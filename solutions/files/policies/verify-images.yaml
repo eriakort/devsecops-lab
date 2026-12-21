@@ -1,0 +1,30 @@
+# Example Kyverno policy for Cosign verification (ticket 16 solution sketch)
+# Learners should adapt this with their own public key.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-shopfast-images
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: verify-cosign
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+      exclude:
+        any:
+          - resources:
+              namespaces: ["kube-system", "kyverno", "local-path-storage"]
+      verifyImages:
+        - imageReferences:
+            - "shopfast:*"
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    publicKeys: |-
+                      -----BEGIN PUBLIC KEY-----
+                      REPLACE_WITH_YOUR_COSIGN_PUB
+                      -----END PUBLIC KEY-----
