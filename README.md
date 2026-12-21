@@ -21,6 +21,9 @@ A practice environment that runs in your browser. You join the fictional company
 | CI/CD attacks: pwn requests, template injection | zizmor, GitHub Actions | 12 |
 | Malicious packages: lock files, hashes, cooldowns | pip, uv | 13 |
 | Vulnerability response: SBOM, VEX, EU Cyber Resilience Act | Trivy, OpenVEX | 14 |
+| Image signing & verification | Cosign, Kyverno | 16 |
+| Runtime threat detection | Falco | 17 |
+| Dynamic application security testing | ZAP / Nuclei | 18 |
 | Portfolio write-up | - | 15 |
 
 ## Getting started (browser only)
