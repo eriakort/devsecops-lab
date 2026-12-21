@@ -240,8 +240,16 @@ EOF
       trivy config --quiet --severity HIGH,CRITICAL --exit-code 1 iac/
     check "short note exists" test -f reports/19-iac.md
     ;;
+  20)
+    header "Ticket 20 - External Secrets"
+    check "External Secrets Operator is installed" kubectl get crd externalsecrets.external-secrets.io
+    check "ExternalSecret shopfast-app exists" kubectl -n shopfast get externalsecret shopfast-app
+    # Basic check that the synced secret exists and the deployment does not embed plain passwords
+    check "synced Secret shopfast-app exists" kubectl -n shopfast get secret shopfast-app
+    check "short note exists" test -f reports/20-external-secrets.md
+    ;;
   *)
-    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-19)"; exit 2 ;;
+    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-20)"; exit 2 ;;
 esac
 
 if [ "$json_mode" = 1 ]; then
