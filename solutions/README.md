@@ -24,6 +24,7 @@ diff -u app/Dockerfile solutions/files/app/Dockerfile
 | 13 | `files/app/requirements.in`, `files/app/requirements.txt`, `files/app/pip.conf` | A full hash-locked lock file, `require-hashes` for every install, and a cooldown for brand-new uploads |
 | 14 | `tools/14-model-answer.py` (generates the reports) | Answer "are we affected?" per product, from the SBOM and the running versions; the CRA clock only starts for actively exploited bugs in what you ship |
 | 16 | `files/policies/verify-images.yaml` (adapt the public key) | Sign the image with Cosign; Kyverno rejects anything not signed by your key |
+| 19 | `files/iac/main.tf` | Private bucket, restricted security group, least-privilege IAM, encryption |
 
 ## Ticket 01: notes
 
