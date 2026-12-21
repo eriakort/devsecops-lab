@@ -233,8 +233,15 @@ EOF
     check "DAST report directory exists" test -d reports/18-dast
     check "short note about cleared findings" bash -c "test -f reports/18-dast/README.md || test -f reports/18-dast.md"
     ;;
+  19)
+    header "Ticket 19 - IaC scanning"
+    check "iac/ directory exists" test -d iac
+    check "trivy finds no HIGH/CRITICAL config issues in iac/" \
+      trivy config --quiet --severity HIGH,CRITICAL --exit-code 1 iac/
+    check "short note exists" test -f reports/19-iac.md
+    ;;
   *)
-    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-18)"; exit 2 ;;
+    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-19)"; exit 2 ;;
 esac
 
 if [ "$json_mode" = 1 ]; then
