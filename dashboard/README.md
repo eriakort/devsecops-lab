@@ -1,6 +1,6 @@
 # Lab dashboard
 
-A web view of the lab that runs **inside the codespace**: the tickets, a button for each ticket's check and simulation, and lab controls (start, rebuild, reset). It follows the conventions of [the-last-sysadmin](https://github.com/eriakort/the-last-sysadmin) (plain JavaScript, no framework or bundler, data separate from code, an allow-list of served files), with one difference: the-last-sysadmin simulates everything in the browser, while this lab runs real tools, so the dashboard needs a small local server.
+A web view of the lab that runs **inside the codespace**: the tickets, a button for each ticket's check and simulation, lab controls (start, rebuild, reset), and a **terminal** for allow-listed commands. It follows the conventions of [the-last-sysadmin](https://github.com/eriakort/the-last-sysadmin) (plain JavaScript, no framework or bundler, data separate from code, an allow-list of served files), with one difference: the-last-sysadmin simulates everything in the browser, while this lab runs real tools, so the dashboard needs a small local server.
 
 ## Files
 
@@ -27,12 +27,21 @@ A web view of the lab that runs **inside the codespace**: the tickets, a button 
 | **Start the simulation** / **Reproduce the attack** / **See the attack** / **Reproduce what happened** (tickets 02, 08, 11, 12, 13) | `bash incidents/<script>.sh` | 5 min |
 | **Start the lab** / **Rebuild & redeploy** (Lab controls) | `bash scripts/lab-up.sh` | 30 min |
 | **Delete the cluster** (Lab controls, after typing `reset`) | `bash scripts/lab-reset.sh` | 10 min |
+| **Terminal** (allow-listed commands only) | the command you type (no shell) | 5 min |
 
 The lab status line runs two read-only commands, cached for 4 seconds: `kind get clusters` and `kubectl --context kind-lab get pods -A`.
 
+### Terminal allow-list
+
+The Terminal page (`#/terminal`) accepts only these base commands, split on whitespace, with no shell metacharacters (`;|&`$(){}<>` etc.):
+
+`kubectl`, `trivy`, `cosign`, `helm`, `kind`, `gitleaks`, `semgrep`, `docker` (read-only subcommands only), `ls`, `cat`, `pwd`, `which`, `echo`, `curl`, `git` (read-only).
+
+Destructive subcommands are refused (`kubectl delete/apply/exec`, `docker rm/run`, `git push/reset`, etc.).
+
 ## How a job runs
 
-1. A button sends a POST, for example `POST /api/missions/07/check`.
+1. A button sends a POST, for example `POST /api/missions/07/check` or `POST /api/lab/cmd` with `{"command":"kubectl get pods -A"}`.
 2. The server checks the request (see the security rules below), then asks `runner.js`.
 3. `runner.js` looks the action and ticket up in `planFor()` and starts it: no shell, its own process group, a timeout. **One job at a time** across everything, because all jobs share one cluster and one Docker daemon.
 4. For a check, `check.sh --json` prints one JSON object on stdout and its normal output goes to stderr. Without `--json`, `check.sh` prints exactly what it always did. For every other job, the output is simply its stdout and stderr; it counts as done if it exits with status 0.
@@ -49,6 +58,7 @@ If the dashboard server stops while a job runs, the job's processes keep going (
 | `POST /api/missions/<id>/incident` | run that ticket's simulation script |
 | `POST /api/lab/up` | `scripts/lab-up.sh` |
 | `POST /api/lab/reset` | `scripts/lab-reset.sh`; the body must be `{"confirm":"reset"}` |
+| `POST /api/lab/cmd` | run an allow-listed command; body `{"command":"kubectl get pods -A"}` |
 | | every POST answers 202 (started), 409 (another job running), 404 (not available for that ticket) |
 | `GET /api/lab/status` | cluster running / absent / tools missing, and pod counts |
 | `GET /api/jobs/current`, `GET /api/jobs/<id>[?since=N]` | job state, result and output (from character N) |
@@ -63,7 +73,7 @@ node dashboard/build-static.js /tmp/site/dashboard owner/repo   # try it locally
 ```
 
 - It contains the page files plus `data/missions.json` and `data/tickets/<id>.json`: the same data the server's API sends (a test compares them).
-- A `<meta name="lab-mode" content="static">` tag makes `app.js` read those files and hide every button that runs something, and the Lab controls. A **Start the lab: make your copy** link takes the reader to `https://github.com/<owner>/<repo>/generate` ("Use this template"), so their work lives in their own repository.
+- A `<meta name="lab-mode" content="static">` tag makes `app.js` read those files and hide every button that runs something, and the Lab controls. A **Start the lab: make your copy** link takes the reader to `https://github.com/<owner>/<repo>/generate` ("Use this template"), so their work lives in their own repository. An **Open my Codespaces** link goes to `https://github.com/codespaces` so you can resume an existing one.
 - GitHub Pages cannot send custom headers, so the server's Content-Security-Policy and Referrer-Policy are added as `<meta>` tags. A browser test checks that an injected inline script is blocked.
 - The build deletes and recreates its output folder, so it refuses the repository, any folder above it, and `/`.
 
@@ -112,12 +122,3 @@ The dashboard can now run commands, so it is protected like any other app that d
 | No npm runtime dependencies. The test-only tooling is pinned exactly, locked with integrity hashes, installed with `--ignore-scripts`, and updated by Dependabot only after a 7-day cooldown. | supply-chain attacks |
 
 If your codespace's address is ever refused (421), the server log (`.lab/dashboard.log`) prints the Host it saw. Add it to `DASHBOARD_ALLOWED_HOSTS` and restart.
-
-**Framing:** the page may be shown in a frame, because the editor's preview panel uses one. A click can therefore be tricked, in principle, so the one destructive action needs typed confirmation. The other actions do what the matching terminal command does and can be repeated safely.
-
-## Roadmap
-
-1. ~~**Read-only.** Tickets, sections, commands with a Copy button.~~ Done.
-2. ~~**Checks.** `check.sh --json`, `runner.js`, protected API, progress.~~ Done.
-3. ~~**Lab controls.** Incidents, `lab-up`, reset with typed confirmation, live output.~~ Done.
-4. ~~**Browser tests.** Playwright and axe accessibility checks, as in the-last-sysadmin.~~ Done (Chromium; the-last-sysadmin also runs Firefox and WebKit, a possible next step).
