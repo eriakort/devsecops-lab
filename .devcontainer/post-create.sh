@@ -19,6 +19,8 @@ GITLEAKS_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470e
 TRIVY_VERSION="0.75.0"
 TRIVY_SHA256="c6e65abddb348e25f10549df887045629cf28cc72453cd1c63acb717316b3f3f"    # trivy_0.75.0_Linux-64bit.tar.gz
 SEMGREP_VERSION="1.190.0"
+COSIGN_VERSION="v3.1.7"
+COSIGN_SHA256="51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe" # cosign-linux-amd64
 
 # fetch_verified <url> <expected-sha256>: download the file and stop if the hash differs
 fetch_verified() {
@@ -47,6 +49,10 @@ sudo install -m 0755 trivy /usr/local/bin/trivy
 
 echo ">> semgrep ${SEMGREP_VERSION} (pip, version pinned)"
 pip install --quiet --user "semgrep==${SEMGREP_VERSION}"
+
+echo ">> cosign ${COSIGN_VERSION}"
+fetch_verified "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64" "$COSIGN_SHA256"
+sudo install -m 0755 cosign-linux-amd64 /usr/local/bin/cosign
 
 cd - >/dev/null
 rm -rf "$tmp"
