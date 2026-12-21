@@ -24,6 +24,7 @@
     { id: 'attacks', title: 'Supply chain under attack (2026)', intro: 'Two attacks from this year: a pull request that steals a token, and a package that runs at every Python start.' },
     { id: 'vulnresp', title: 'Vulnerability response', intro: 'Monday morning advisories: SBOM, VEX and the EU Cyber Resilience Act.' },
     { id: 'supplychain', title: 'Supply chain integrity', intro: 'Sign what you ship and only run what you signed.' },
+    { id: 'iac', title: 'Infrastructure as code', intro: 'Misconfigurations in Terraform and other IaC before they reach the cloud.' },
     { id: 'career', title: 'Capstone', intro: 'Turn the work into evidence an employer can see.' },
   ];
 
@@ -50,6 +51,7 @@
     { id: '16', section: 'supplychain', kind: 'ticket', title: 'Sign what you ship', from: 'Priya', priority: 'High', ticket: 'tickets/16-sign-what-you-ship.md', check: '16', incident: null, tools: ['cosign', 'Kyverno'] },
     { id: '17', section: 'runtime', kind: 'ticket', title: 'Detect it while it is running', from: 'Priya', priority: 'High', ticket: 'tickets/17-falco-runtime.md', check: '17', incident: null, tools: ['Falco', 'Helm'] },
     { id: '18', section: 'code', kind: 'ticket', title: 'Attack the running app (DAST)', from: 'Priya', priority: 'High', ticket: 'tickets/18-dast.md', check: '18', incident: null, tools: ['ZAP', 'Nuclei'] },
+    { id: '19', section: 'iac', kind: 'ticket', title: 'Scan the infrastructure code', from: 'Priya', priority: 'High', ticket: 'tickets/19-iac-scanning.md', check: '19', incident: null, tools: ['trivy', 'Terraform'] },
   ];
 
   const byId = id => MISSIONS.find(m => m.id === id) || null;
