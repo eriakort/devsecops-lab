@@ -206,8 +206,35 @@ EOF
     header "Ticket 14 - CVE Monday (SBOM, VEX and the CRA)"
     python3 scripts/lib/check14.py; fails=$((fails+$?))
     ;;
+  15)
+    header "Ticket 15 - Capstone portfolio"
+    # Capstone has no automated check; it is a write-up.
+    pass "capstone has no automated checks (see the ticket)"
+    ;;
+  16)
+    header "Ticket 16 - Sign what you ship (Cosign)"
+    check "cosign is installed" command -v cosign
+    check "public key committed" test -f cosign.pub
+    check "Kyverno verifyImages policy exists" bash -c "grep -q verifyImages policies/*.yaml 2>/dev/null || grep -q verifyImages policies/*.yml 2>/dev/null"
+    if kubectl get clusterpolicy 2>/dev/null | grep -qi verify; then
+      pass "a verify* ClusterPolicy is present"
+    else
+      warn "no ClusterPolicy matching 'verify' found yet (apply your policy)"
+    fi
+    ;;
+  17)
+    header "Ticket 17 - Falco runtime detection"
+    check "Falco namespace exists" kubectl get ns falco
+    check "Falco pods are running" bash -c "kubectl -n falco get pods --no-headers 2>/dev/null | grep -q Running"
+    check "report exists" test -f reports/17-falco.md
+    ;;
+  18)
+    header "Ticket 18 - DAST"
+    check "DAST report directory exists" test -d reports/18-dast
+    check "short note about cleared findings" bash -c "test -f reports/18-dast/README.md || test -f reports/18-dast.md"
+    ;;
   *)
-    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-15)"; exit 2 ;;
+    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-18)"; exit 2 ;;
 esac
 
 if [ "$json_mode" = 1 ]; then
