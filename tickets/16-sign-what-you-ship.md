@@ -17,14 +17,39 @@ Supply-chain attacks on container images are common. Signing (and verifying at a
    # creates cosign.key (private) and cosign.pub (public)
    # move the private key somewhere safe, e.g. .lab/cosign.key (already gitignored)
    ```
+
+   <details><summary>Why this step</summary>
+
+   The public key is what the cluster will trust. The private key must never land in the repo.
+   </details>
 2. **Sign the hardened image**:
    ```bash
    cosign sign --key .lab/cosign.key shopfast:1.0
    ```
+
+   <details><summary>Why this step</summary>
+
+   An unsigned image is indistinguishable from one an attacker pushed. The signature is the claim we built this.
+   </details>
 3. **Enforce verification** with a Kyverno policy in `policies/` that rejects pods whose images are not signed by your public key. Use Kyverno's `verifyImages` policy (see the Kyverno docs for Cosign).
+
+   <details><summary>Why this step</summary>
+
+   A signature you never check is decoration. Admission-time verification is what stops an unsigned image from running.
+   </details>
 4. **Prove it works**: try to deploy an unsigned image (e.g. `nginx:1.27-alpine` without signing it). It must be rejected. The existing hardened ShopFast deployment must still be accepted.
+
+   <details><summary>Why this step</summary>
+
+   Same rule as ticket 10: the policy must accept the good case and reject the bad one.
+   </details>
 5. Commit the **public** key (`cosign.pub`) and the policy. Never commit the private key.
 
+
+   <details><summary>Why this step</summary>
+
+   Writing down the key handling and the policy is how this becomes something you can explain, not just something that happened to work.
+   </details>
 ## Check
 
 ```bash

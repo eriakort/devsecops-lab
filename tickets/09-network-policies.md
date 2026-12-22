@@ -15,13 +15,26 @@ kubectl -n shopfast exec deploy/shopfast -- python3 -c \
 
 ## Objectives
 
-Create `k8s/networkpolicy.yaml` with NetworkPolicies so that, in the `shopfast` namespace:
+1. Add a default-deny NetworkPolicy in the `shopfast` namespace.
 
-1. All incoming traffic is **denied by default**
-2. ShopFast accepts traffic on its port (it's the public app)
-3. Payments accepts traffic **only from pods labelled `app: checkout`**
+   <details><summary>Why this step</summary>
 
-Apply it (`kubectl apply -f k8s/networkpolicy.yaml`) and re-run the command above: it should now time out.
+   With no policy, every pod can talk to every other pod. Default deny flips the question from "what do we block?" to "what do we explicitly allow?"
+   </details>
+
+2. Allow the paths that must work: anyone to the public app, and only the checkout-labelled pods to payments.
+
+   <details><summary>Why this step</summary>
+
+   Deny-all with no allows takes the site down. The skill is allowing exactly the traffic the app needs and nothing else.
+   </details>
+
+3. Prove both directions: a random pod cannot reach payments; a checkout pod can; the public app is still reachable.
+
+   <details><summary>Why this step</summary>
+
+   A policy you have not probed is a guess. The check (and your own probes) are how you know the segmentation is real.
+   </details>
 
 ## Check
 

@@ -27,16 +27,33 @@ This builds a **fake** `shopfast-reqid` locally and installs it into the lab's P
 
 ## Objectives
 
-1. **Find it.** Look in `.lab/venv/lib/python3*/site-packages/` for `.pth` files. Which one runs code, which package installed it, and which module does it load? (`pip show -f shopfast-reqid` lists a package's files.)
-2. **Work out what it saw.** Read `.lab/exfil.log`. Which programs triggered it, and which secrets were in their environment? **Keep this file**: it is your evidence, and the check reads it.
-3. **Clean up.** Remove the package, then rebuild the venv from scratch (`rm -rf .lab/venv`). Don't trust an environment that ran attacker code.
-4. **Lock the dependencies.** Make `app/requirements.txt` a full lock file: every package, including the dependencies' dependencies, pinned with `==` and a `sha256` hash.
-5. **Stop the next one.** Create `app/pip.conf` so that pip:
-   - refuses anything that is not in the lock file, even a one-off `pip install <name>` typed in a terminal
-   - ignores files uploaded to PyPI in the last few days (a *dependency cooldown*)
+1. Reproduce what happened: a one-off install left a `.pth` file that runs at every Python start.
 
-   `./scripts/check.sh` uses `app/pip.conf` automatically. Re-run `./incidents/13-pth-implant.sh`: it must now be blocked.
-6. Write `reports/13-pth-implant.md`: how the implant ran, which secrets it saw (name them), what you are doing about them, and which of your new defences would have stopped **litellm 1.82.8**, which was a real, already-trusted package.
+   <details><summary>Why this step</summary>
+
+   You need to see the mechanism. A `.pth` file is not a library you import; it executes when the interpreter starts. That is why it saw every environment variable.
+   </details>
+
+2. Move to a hash-locked lockfile and install with `require-hashes`.
+
+   <details><summary>Why this step</summary>
+
+   Hashes stop a download that is not the file you locked. They would not have stopped a malicious release you deliberately locked — that is what the next step is for.
+   </details>
+
+3. Add a cooldown so brand-new uploads are not installed immediately.
+
+   <details><summary>Why this step</summary>
+
+   Most malicious releases are yanked within hours. A cooldown means you never install the version that only existed for that window.
+   </details>
+
+4. Treat every variable the implant saw as stolen: revoke and rotate, then review use since the install.
+
+   <details><summary>Why this step</summary>
+
+   The implant ran in the environment that held real keys. Same containment rule as tickets 02 and 12.
+   </details>
 
 ## Check
 

@@ -16,17 +16,33 @@ Lesson: **your security tools are part of your supply chain too.**
 
 ## Objectives
 
-Create `.github/workflows/security.yml` that runs on every push to `main` and on every pull request, and:
+1. Add a GitHub Actions workflow that runs on every push and pull request.
 
-1. Scans for secrets with **gitleaks**
-2. Runs the unit tests and **semgrep**
-3. Scans dependencies with **trivy fs**, builds the image, then scans it with **trivy image**
-4. Fails the build when it finds something serious
-5. Declares top-level `permissions: contents: read` (least privilege for the CI token)
-6. Pins **every** `uses:` action to a full 40-character commit SHA, with the version in a comment
-7. Verifies every tool it downloads against a SHA-256 hash written in **your** workflow (not just the release's own checksums file: ask yourself why)
+   <details><summary>Why this step</summary>
 
-Then push to GitHub and watch it run in the **Actions** tab. Make it fail on purpose once (for example, add a fake password to `config.py` on a branch and open a pull request) to prove the gate works. Bonus: on another branch, commit a fake key and "remove" it in the next commit, like in ticket 02. Does your gate still catch it?
+   A check you run by hand gets skipped under pressure. A check in CI runs every time, including on the commit you almost didn't review.
+   </details>
+
+2. Run gitleaks, semgrep, and trivy in that workflow.
+
+   <details><summary>Why this step</summary>
+
+   These are the three gates from tickets 01, 05, and 03. Putting them in CI means a regression fails the build instead of reaching main.
+   </details>
+
+3. Declare least-privilege `permissions:` and pin every action to a full commit SHA.
+
+   <details><summary>Why this step</summary>
+
+   The default token can do more than a scan needs. A floating tag (`@v4`) can be moved. Least privilege and a SHA are how you stop CI itself becoming the attack (ticket 12).
+   </details>
+
+4. Push it and confirm the run in the Actions tab.
+
+   <details><summary>Why this step</summary>
+
+   A workflow that has not run is untested. The green (or red) run is the proof the gates work.
+   </details>
 
 ## Check
 

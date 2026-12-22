@@ -34,15 +34,40 @@ The simulation does what GitHub does: it pastes the pull-request title into the 
    ```
    (Give zizmor the file itself. Given the `lab/ci/` folder, it finds nothing to audit, because it expects workflows under `.github/workflows/`.)
    For each finding, write down in one sentence what an attacker could do with it.
+
+   <details><summary>Why this step</summary>
+
+   The bug is in CI, not the app. Understanding the path (event type, checkout, interpolation in a script) is what makes the fix obvious.
+   </details>
 2. Explain the difference between `pull_request` and `pull_request_target`: which one runs a fork's code, and which one has secrets?
+
+   <details><summary>Why this step</summary>
+
+   pull_request from a fork gets no secrets. Passing the title via env: means the shell never re-reads it as code.
+   </details>
 3. Fix `lab/ci/docs-preview.yml` so that it still builds the preview, but:
    - pull-request code never runs with secrets or a write token
    - nothing from the pull request (title, body, branch name) is pasted into a `run:` script
    - the token has the least permissions it needs
    - every action is pinned to a full commit SHA, and checkout does not keep the token on disk
+
+   <details><summary>Why this step</summary>
+
+   The old workflow ran PR code with the token in the environment. Assume compromise and rotate first, same as ticket 02.
+   </details>
 4. Re-run `./incidents/12-pwn-request.sh`: the attacker's title must now be printed as plain text.
+
+   <details><summary>Why this step</summary>
+
+   Re-running the incident script is the regression test. The title must print as text, not execute.
+   </details>
 5. Write `reports/12-pwn-request.md`: what the workflow exposed, whether you must assume `SHOPFAST_BOT_TOKEN` is stolen (and what you do about it), and how you would find out whether any package was published with it.
 
+
+   <details><summary>Why this step</summary>
+
+   The report is where you treat the token as stolen and say what you would do. Same containment habit as ticket 02.
+   </details>
 ## Check
 
 ```bash

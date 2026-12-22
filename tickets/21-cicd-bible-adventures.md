@@ -24,7 +24,13 @@ What is there today:
 
 Work in **your copy** of bible-adventures (Use this template, or fork, or a branch). Do not need to change the lab repo for the pipeline itself.
 
-1. **Generate a lockfile.** Run `npm install` and commit `package-lock.json`. Explain in one sentence why a lockfile matters (ticket 13).
+1. **Generate a lockfile.** Run `npm install` and commit `package-lock.json`.
+
+   <details><summary>Why this step</summary>
+
+   Without a lockfile, `npm install` can pick different versions tomorrow than it did today. CI would not be reproducible, and a newly published (or compromised) version could land without anyone reviewing it. The lockfile is the record of exactly what you tested. This is the same idea as ticket 13.
+   </details>
+
 2. **Replace the Jekyll workflow** with a workflow that matches this app. A good shape:
    - Triggers: `push` to `main` and `pull_request`.
    - `permissions: contents: read` (add `pages: write` and `id-token: write` only on a deploy job, if you still want Pages).
@@ -33,13 +39,36 @@ Work in **your copy** of bible-adventures (Use this template, or fork, or a bran
    - `npm run lint`.
    - A dependency or filesystem scan (Trivy or `npm audit --audit-level=high`).
    - Optional: secret scan (gitleaks) on the commits being added.
+
+   <details><summary>Why this step</summary>
+
+   The existing workflow builds a Jekyll site. This project is not Jekyll, so that workflow does not test or protect the code you actually ship. A pipeline should match the stack: install from the lockfile (`npm ci`), run the project's own checks (`npm run lint`), and scan dependencies before anything is deployed. Least-privilege permissions mean a compromised lint job cannot publish the site. Pinning actions to a full SHA stops a moved tag from silently changing what CI runs.
+   </details>
+
 3. **(Bonus)** Add a `Dockerfile` for `server.js` (non-root, pinned base) and a `trivy image` step, or keep deploying the static site to GitHub Pages with a dedicated deploy job that has the extra permissions.
+
+   <details><summary>Why this step</summary>
+
+   If you ship a container, the image is part of the attack surface — same lesson as ticket 04. If you stay on Pages, the deploy job is the only place that needs write permissions; keeping them off the scan job limits blast radius.
+   </details>
+
 4. Push the workflow and confirm a green run in the Actions tab.
+
+   <details><summary>Why this step</summary>
+
+   A workflow file that has never run is only a guess. The green run is the evidence that install, lint, and scan actually pass on the code you committed.
+   </details>
+
 5. In **this lab**, write `reports/21-cicd.md` covering:
    - What was wrong with the old workflow.
    - What the new pipeline runs, and why each step is there.
    - The commit SHA(s) you pinned, and where you took them from.
    - A link to a successful Actions run (or a screenshot path).
+
+   <details><summary>Why this step</summary>
+
+   Writing it down is how the work becomes something you can explain in an interview. The report is the portfolio piece; the green run is the proof.
+   </details>
 
 ## Check
 

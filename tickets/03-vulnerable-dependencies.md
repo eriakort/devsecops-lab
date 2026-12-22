@@ -7,14 +7,29 @@
 
 ## Objectives
 
-1. Scan the Python dependencies:
+1. Scan the dependencies:
    ```bash
    trivy fs --scanners vuln app/requirements.txt
    ```
-2. Pick one **CRITICAL** or **HIGH** finding and look up its CVE. In `reports/03-dependencies.md` explain in plain words what an attacker could do with it.
-3. Look at `app/app.py`. Which libraries in `requirements.txt` does the app **actually use**? Remove the ones it doesn't use. That's the cheapest fix there is.
-4. Upgrade the rest to current, fixed versions.
-5. Keep the tests passing, and get the scan clean of HIGH/CRITICAL findings.
+
+   <details><summary>Why this step</summary>
+
+   Known vulnerabilities in libraries are public. Scanning tells you which of yours are already in that list, before an attacker uses them.
+   </details>
+
+2. Remove anything the app does not use, and upgrade the rest to versions without HIGH/CRITICAL findings. Re-scan until Trivy is clean at that severity.
+
+   <details><summary>Why this step</summary>
+
+   Unused dependencies are pure attack surface. Upgrading is the fix; re-scanning is how you prove the fix worked.
+   </details>
+
+3. Keep the functional tests passing.
+
+   <details><summary>Why this step</summary>
+
+   An upgrade that breaks the app will be reverted. Tests are the evidence the new versions still do the job.
+   </details>
 
 ## Check
 

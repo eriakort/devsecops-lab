@@ -20,12 +20,32 @@ Work through it like a real incident: **identify → preserve evidence → conta
    kubectl get deploy -A
    ```
    Look at anything you don't recognise: `describe` it, read its `logs`, look at its environment variables and command.
+
+   <details><summary>Why this step</summary>
+
+   Attackers rarely land in the namespace you are staring at. A cluster-wide look is how a slow cluster becomes a specific pod.
+   </details>
 2. **Preserve evidence** *before* deleting anything. Save it into `reports/11-evidence/`:
    - the workload's full YAML (`kubectl get ... -o yaml`)
    - its logs
    - anything else useful (events, timestamps)
+
+   <details><summary>Why this step</summary>
+
+   Once you delete the pod, the logs and the spec are gone. Evidence first is what lets you explain root cause.
+   </details>
 3. **Contain & eradicate.** Remove the malicious workload. Did it leave anything else behind?
+
+   <details><summary>Why this step</summary>
+
+   Containment stops the damage. Do it after you have the evidence, not before.
+   </details>
 4. **Report.** Write `reports/11-cryptominer.md` with sections: **Summary**, **Timeline**, **Root cause** (how *could* it have got there? List the possibilities), **Impact**, **Prevention / lessons learned**.
+
+   <details><summary>Why this step</summary>
+
+   The report is the difference between deleting a weird pod and explaining how it got there.
+   </details>
 
 ## Check
 

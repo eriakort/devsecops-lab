@@ -6,14 +6,26 @@
 
 ## Objectives
 
-1. **Reset and replay.** Run `./scripts/lab-reset.sh`, then redo the hardening from memory, using only the tickets (no solutions). Time yourself.
-2. **Write a case study** (`reports/15-case-study.md`, 1–2 pages):
-   - The starting state: what was wrong (use your ticket 00 list. How much did you spot on day one?)
-   - What you changed, grouped by layer: code → dependencies → image → pipeline → cluster → runtime
-   - Before/after numbers: image size, CVE count, `kubectl auth can-i` results
-   - The two incidents, and what you'd do differently
-3. **Make a public copy** of your work (a new public repo). Remove anything you wouldn't want an employer to see. Link it on your CV and LinkedIn.
-4. **Practise explaining it.** For each ticket, be able to answer in two minutes: *"What was the risk, how did you find it, how did you fix it, how do you stop it coming back?"* Interviewers ask exactly that.
+1. Pick the tickets where your commit history and `reports/` folder already tell a clear story.
+
+   <details><summary>Why this step</summary>
+
+   Employers cannot watch you work. They can read a commit that fixes injection and a short note that says why. You are choosing the evidence, not rewriting the lab.
+   </details>
+
+2. For each chosen ticket, make sure a stranger could see: the problem, what you changed, and how you proved it.
+
+   <details><summary>Why this step</summary>
+
+   "I hardened Kubernetes" is a claim. A diff plus a check that passes is evidence. The gap between those two is what this ticket closes.
+   </details>
+
+3. Write a one-page overview that ties the pieces together (secrets, pipeline, cluster, incidents).
+
+   <details><summary>Why this step</summary>
+
+   Individual tickets show skills. The overview shows you understand how they connect — which is the senior part.
+   </details>
 
 ## Where to go next
 

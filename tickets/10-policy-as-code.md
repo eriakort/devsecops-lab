@@ -13,18 +13,43 @@
    kubectl -n kyverno rollout status deploy/kyverno-admission-controller
    ```
    (Check Kyverno's docs for the current version and install method. They change.)
+
+   <details><summary>Why this step</summary>
+
+   Policy as code only helps if the controller is actually admitting requests.
+   </details>
 2. Write policies in `policies/` that **block** (Enforce mode, not just Audit) pods that:
    - are privileged
    - use the `:latest` tag or no tag at all
    - have no CPU/memory limits
+
+   <details><summary>Why this step</summary>
+
+   These are the mistakes from ticket 07. Encoding them as policy means the next apply cannot reintroduce them.
+   </details>
 3. Apply them: `kubectl apply -f policies/`
+
+   <details><summary>Why this step</summary>
+
+   A policy that rejects the real app will be disabled. You need bad rejected and good accepted.
+   </details>
 4. Try to break your own rules:
    ```bash
    kubectl run test --image=nginx:latest
    ```
    You should get a clear rejection message.
+
+   <details><summary>Why this step</summary>
+
+   Trying to break your own rules is how you learn what the policy actually matches. A policy you have not violated on purpose is untested.
+   </details>
 5. Make sure the hardened ShopFast still deploys.
 
+
+   <details><summary>Why this step</summary>
+
+   A policy that blocks the real app will be turned off. The hardened deployment must still be admitted.
+   </details>
 ## Check
 
 ```bash
