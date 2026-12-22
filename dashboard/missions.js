@@ -26,6 +26,7 @@
     { id: 'supplychain', title: 'Supply chain integrity', intro: 'Sign what you ship and only run what you signed.' },
     { id: 'iac', title: 'Infrastructure as code', intro: 'Misconfigurations in Terraform and other IaC before they reach the cloud.' },
     { id: 'secretsmgmt', title: 'Secrets management', intro: 'Pull credentials from an external store instead of committing them.' },
+    { id: 'pipeline', title: 'CI/CD on a real app', intro: 'Take the gates you built and apply them to a repository you already have.' },
     { id: 'career', title: 'Capstone', intro: 'Turn the work into evidence an employer can see.' },
   ];
 
@@ -100,6 +101,8 @@
       visuals: { points: ["IaC misconfigurations (public buckets, open SGs, * IAM) are a top breach path.", "trivy config scans Terraform without applying it.", "Fix high/critical findings and note what changed."], diagrams: ["visuals/19-iac.svg"] } },
     { id: '20', section: 'secretsmgmt', kind: 'ticket', title: 'Secrets from outside the cluster', from: 'Priya', priority: 'High', ticket: 'tickets/20-external-secrets.md', check: '20', incident: null, tools: ['External Secrets', 'Helm'] ,
       visuals: { points: ["Kubernetes Secrets are only base64; avoid long-lived secrets in Git.", "External Secrets Operator pulls from a real store at runtime.", "The Deployment must not contain the secret values."], diagrams: ["visuals/20-external-secrets.svg"] } },
+    { id: '21', section: 'pipeline', kind: 'ticket', title: 'Secure CI/CD on a real app', from: 'Priya', priority: 'High', ticket: 'tickets/21-cicd-bible-adventures.md', check: '21', incident: null, tools: ['GitHub Actions', 'npm', 'Trivy'] ,
+      visuals: { points: ["Match the pipeline to the real stack — this app is Node, not Jekyll.", "Commit a lockfile and use npm ci.", "Pin actions to full SHAs and keep permissions least-privilege.", "Lint and scan before anything deploys."], diagrams: ["visuals/21-cicd.svg"] } },
   ];
 
   const byId = id => MISSIONS.find(m => m.id === id) || null;

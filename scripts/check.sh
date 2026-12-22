@@ -248,8 +248,15 @@ EOF
     check "synced Secret shopfast-app exists" kubectl -n shopfast get secret shopfast-app
     check "short note exists" test -f reports/20-external-secrets.md
     ;;
+  21)
+    header "Ticket 21 - Secure CI/CD (Bible Adventures)"
+    check "report exists" test -f reports/21-cicd.md
+    check "report mentions the lockfile or npm ci" bash -c "grep -Eiq 'lockfile|package-lock|npm ci' reports/21-cicd.md"
+    check "report mentions pinning or SHA" bash -c "grep -Eiq 'pin|sha|commit' reports/21-cicd.md"
+    check "report mentions least privilege or permissions" bash -c "grep -Eiq 'permission|least.privilege|contents: read' reports/21-cicd.md"
+    ;;
   *)
-    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-20)"; exit 2 ;;
+    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-21)"; exit 2 ;;
 esac
 
 if [ "$json_mode" = 1 ]; then

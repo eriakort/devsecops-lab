@@ -26,6 +26,7 @@ diff -u app/Dockerfile solutions/files/app/Dockerfile
 | 16 | `files/policies/verify-images.yaml` (adapt the public key) | Sign the image with Cosign; Kyverno rejects anything not signed by your key |
 | 19 | `files/iac/main.tf` | Private bucket, restricted security group, least-privilege IAM, encryption |
 | 20 | `files/k8s/externalsecret.yaml` | ExternalSecret + SecretStore; credentials never committed in the Deployment |
+| 21 | `files/.github/workflows/bible-adventures-ci.yml` | Lockfile + npm ci, lint, audit; SHA-pinned actions; contents: read |
 
 ## Ticket 01: notes
 

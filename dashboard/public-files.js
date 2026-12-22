@@ -35,6 +35,7 @@ const STATIC = {
   '/visuals/18-dast.svg': 'dashboard/visuals/18-dast.svg',
   '/visuals/19-iac.svg': 'dashboard/visuals/19-iac.svg',
   '/visuals/20-external-secrets.svg': 'dashboard/visuals/20-external-secrets.svg',
+  '/visuals/21-cicd.svg': 'dashboard/visuals/21-cicd.svg',
 };
 
 const TICKETS = MISSIONS.map(m => m.ticket);
