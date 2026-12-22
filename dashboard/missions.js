@@ -27,6 +27,7 @@
     { id: 'iac', title: 'Infrastructure as code', intro: 'Misconfigurations in Terraform and other IaC before they reach the cloud.' },
     { id: 'secretsmgmt', title: 'Secrets management', intro: 'Pull credentials from an external store instead of committing them.' },
     { id: 'pipeline', title: 'CI/CD on a real app', intro: 'Take the gates you built and apply them to a repository you already have.' },
+    { id: 'design', title: 'Think first', intro: 'A threat model, then proof of where an artifact came from.' },
     { id: 'career', title: 'Capstone', intro: 'Turn the work into evidence an employer can see.' },
   ];
 
@@ -103,6 +104,10 @@
       visuals: { points: ["Kubernetes Secrets are only base64; avoid long-lived secrets in Git.", "External Secrets Operator pulls from a real store at runtime.", "The Deployment must not contain the secret values."], diagrams: ["visuals/20-external-secrets.svg"] } },
     { id: '21', section: 'pipeline', kind: 'ticket', title: 'Secure CI/CD on a real app', from: 'Priya', priority: 'High', ticket: 'tickets/21-cicd-bible-adventures.md', check: '21', incident: null, tools: ['GitHub Actions', 'npm', 'Trivy'] ,
       visuals: { points: ["Match the pipeline to the real stack — this app is Node, not Jekyll.", "Commit a lockfile and use npm ci.", "Pin actions to full SHAs and keep permissions least-privilege.", "Lint and scan before anything deploys."], diagrams: ["visuals/21-cicd.svg"] } },
+    { id: '22', section: 'design', kind: 'ticket', title: 'Threat-model ShopFast', from: 'Priya', priority: 'Medium', ticket: 'tickets/22-threat-model.md', check: '22', incident: null, tools: ['STRIDE'] ,
+      visuals: { points: ["Say what you protect before you pick another scanner.", "STRIDE is a checklist so you do not skip a class of threat.", "Map each letter to a ticket you already did.", "Pick the one uncovered threat you would fix next."], diagrams: ["visuals/22-threat-model.svg"] } },
+    { id: '23', section: 'design', kind: 'ticket', title: 'Provenance and short-lived credentials', from: 'Priya', priority: 'High', ticket: 'tickets/23-provenance-oidc.md', check: '23', incident: null, tools: ['Cosign', 'OIDC'] ,
+      visuals: { points: ["A signature says who approved it. An attestation says where it was built.", "cosign attest attaches a signed statement to the image.", "OIDC lets CI assume a cloud role for minutes, with no static key.", "The trust policy must allow only the repo, workflow, and branch you intend."], diagrams: ["visuals/23-provenance.svg"] } },
   ];
 
   const byId = id => MISSIONS.find(m => m.id === id) || null;

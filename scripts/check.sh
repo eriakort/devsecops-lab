@@ -255,8 +255,22 @@ EOF
     check "report mentions pinning or SHA" bash -c "grep -Eiq 'pin|sha|commit' reports/21-cicd.md"
     check "report mentions least privilege or permissions" bash -c "grep -Eiq 'permission|least.privilege|contents: read' reports/21-cicd.md"
     ;;
+  22)
+    header "Ticket 22 - Threat model"
+    check "report exists" test -f reports/22-threat-model.md
+    check "report names ShopFast or the app" bash -c "grep -Eiq 'shopfast|app' reports/22-threat-model.md"
+    check "report covers STRIDE (at least four letters)" bash -c "n=\$(grep -Eic 'spoof|tamper|repudi|disclos|denial|elevat' reports/22-threat-model.md); test \"\$n\" -ge 4"
+    check "report picks a next step" bash -c "grep -Eiq 'next|outrank|priority|would fix' reports/22-threat-model.md"
+    ;;
+  23)
+    header "Ticket 23 - Provenance and short-lived credentials"
+    check "report exists" test -f reports/23-provenance.md
+    check "report mentions attestation or provenance" bash -c "grep -Eiq 'attest|provenance|predicate' reports/23-provenance.md"
+    check "report mentions OIDC or short-lived" bash -c "grep -Eiq 'oidc|short-lived|short lived' reports/23-provenance.md"
+    check "report names a constraint on the role or token" bash -c "grep -Eiq 'allow-list|trust|subject|branch|workflow|permission' reports/23-provenance.md"
+    ;;
   *)
-    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-21)"; exit 2 ;;
+    echo "Usage: ./scripts/check.sh <ticket-number> [--json]   (01-23)"; exit 2 ;;
 esac
 
 if [ "$json_mode" = 1 ]; then

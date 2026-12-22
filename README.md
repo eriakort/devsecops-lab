@@ -27,6 +27,8 @@ A practice environment that runs in your browser. You join the fictional company
 | Infrastructure as code scanning | Trivy config | 19 |
 | External secrets management | External Secrets Operator | 20 |
 | CI/CD on a real app | GitHub Actions, npm, Trivy | 21 |
+| Threat modeling | STRIDE | 22 |
+| Provenance & short-lived credentials | Cosign attest, GitHub OIDC | 23 |
 | Portfolio write-up | - | 15 |
 
 ## Getting started (browser only)
@@ -83,11 +85,16 @@ kubectl get pods -A        # what is running?
 
 Roughly one ticket per study session (1–2 hours). Commit your work after each ticket. Your commit history and `reports/` folder become your portfolio (ticket 15).
 
+If you are new to this, do these first: **00** (see the system) → **01** (secrets) → **05** (injection) → **06** (gates in CI) → **07** (harden the pod). Then take incidents (02, 11, 12) and the rest in any order. Ticket 21 applies the CI lessons to your own bible-adventures repo. Ticket 22 is a good pause-and-think after you have fixed a few things.
+
 ## Going further after this lab
 
-- **Kubernetes Goat** (an open-source vulnerable cluster with more attack scenarios) runs on a kind cluster like this one.
-- **Falco** for runtime threat detection.
-- **CKS certification** (Certified Kubernetes Security Specialist). Tickets 07–10 cover a good part of its syllabus.
+Tickets 16–23 already cover signing, runtime detection, DAST, IaC, external secrets, a real CI pipeline, threat modeling, and provenance. After that:
+
+- **Kubernetes Goat** — more attack scenarios on a kind cluster like this one.
+- **CKS** (Certified Kubernetes Security Specialist). Tickets 07–10 and 16–17 cover a good part of the syllabus.
+- **SLSA** and keyless signing (Fulcio/Rekor) if you want to go past the lab’s key-pair Cosign flow.
+- A real cloud account with GitHub OIDC (ticket 23’s pattern) instead of the lab’s paper exercise.
 
 ## Licence and security
 

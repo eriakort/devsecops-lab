@@ -76,7 +76,7 @@ Work in **your copy** of bible-adventures (Use this template, or fork, or a bran
 ./scripts/check.sh 21
 ```
 
-The check only looks at your lab report. The pipeline itself lives in bible-adventures.
+The check only looks at `reports/21-cicd.md` in **this lab**. The pipeline itself lives in your bible-adventures copy, so a missing report is the only thing that fails here.
 
 <details><summary>Hint: pinning actions</summary>
 

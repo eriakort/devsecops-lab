@@ -27,6 +27,8 @@ diff -u app/Dockerfile solutions/files/app/Dockerfile
 | 19 | `files/iac/main.tf` | Private bucket, restricted security group, least-privilege IAM, encryption |
 | 20 | `files/k8s/externalsecret.yaml` | ExternalSecret + SecretStore; credentials never committed in the Deployment |
 | 21 | `files/.github/workflows/bible-adventures-ci.yml` | Lockfile + npm ci, lint, audit; SHA-pinned actions; contents: read |
+| 22 | (report only) | STRIDE map of ShopFast onto earlier tickets; one next fix with a reason |
+| 23 | (report + cosign attest) | Predicate JSON, verify-attestation, OIDC flow in words with a trust constraint |
 
 ## Ticket 01: notes
 
